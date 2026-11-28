@@ -30,3 +30,7 @@ _Avoid_: Final, test, assessment
 
 **Enrichment**:
 Extended material (~30 minutes) offered to students who complete a **Capstone** quickly: related readings and critical-thinking exercises that push beyond the core concepts.
+
+**BYOK (Bring Your Own Key)**:
+A per-student LLM API key uploaded by a parent, allowing that student's sessions to run on a provider and model of their choice instead of the shared operator key.
+_Avoid_: API key (too generic)
