@@ -1,0 +1,34 @@
+---
+# Copy to config.local.yaml (unversioned) and fill in values for your AWS account.
+# Values here apply to every environment. To override one for a single
+# environment, put it in deployments/<environment>/config.local.yaml.
+
+# AWS CLI profile used by Terraform and the state backend. Omit to use the
+# default credential chain (AWS_PROFILE, environment variables, SSO, etc.).
+aws_profile: "my-aws-profile"
+
+# Optional safety guard: Terraform refuses to run against any other account.
+aws_account_id: "123456789012"
+
+# Remote state. S3 bucket names are globally unique, so include something
+# unique to you, such as your account ID. Create both with
+# scripts/bootstrap-state.sh before the first plan.
+state_bucket: "subject-tutor-tfstate-123456789012"
+lock_table: "subject-tutor-tfstate-lock"
+
+# Optional: override the region from config.yaml.
+# aws_region: "us-east-1"
+
+# Optional: custom DNS via Route 53 subdomain delegation (see README.md).
+# Set hosted_zone_domain in the environment that owns the Route 53 hosted zone
+# (or in deployments/<env>/config.local.yaml):
+# hosted_zone_domain: "subject-tutor.example.com"
+# domain_name: "dev.subject-tutor.example.com"
+#
+# If another environment created the hosted zone, pass its zone ID instead:
+# route53_zone_id: "Z0123456789ABCDEFGHIJ"
+# domain_name: "subject-tutor.example.com"
+
+# Optional: extra tags applied to every resource.
+# tags:
+#   Owner: "me"

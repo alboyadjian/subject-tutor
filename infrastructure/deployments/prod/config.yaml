@@ -1,0 +1,4 @@
+---
+# Versioned settings for the prod environment. Account-specific overrides for
+# this environment go in config.local.yaml next to this file.
+environment: "prod"
