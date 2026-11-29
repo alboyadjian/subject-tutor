@@ -14,6 +14,7 @@ When adding a file to `docs/agents/`, add a pointer here that front-loads the to
 
 ## Context pointers
 
+- **Infrastructure (Terraform/Terragrunt)**: read [`infrastructure/README.md`](infrastructure/README.md) before changing anything under `infrastructure/`. Account-specific values go only in unversioned `config.local.yaml` files.
 - **Authoring `docs/agents/`**: read [`docs/agents/README.md`](docs/agents/README.md) when creating a new reference doc or deciding whether detail belongs in `AGENTS.md` or `docs/agents/`.
 
 ## Agent skills

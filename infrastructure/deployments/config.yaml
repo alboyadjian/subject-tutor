@@ -1,0 +1,5 @@
+---
+# Versioned settings shared by every environment. Account-specific values
+# belong in config.local.yaml (see config.local.yaml.example).
+project: "subject-tutor"
+aws_region: "us-east-1"
