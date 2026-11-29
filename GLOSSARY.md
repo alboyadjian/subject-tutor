@@ -13,8 +13,12 @@ The students who share materials for the same **Subject** — everyone in Year 7
 _Avoid_: Class, cohort
 
 **Learning module**:
-One student's personal study unit for a topic or set of materials within a **Subject**. Holds ingested materials, diagnostic results, gap-filling progress, and capstone state.
+One student's personal study unit for a topic or set of materials within a **Subject**. Holds ingested materials, a **Concept map**, diagnostic results, gap-filling progress, and capstone state.
 _Avoid_: Course, notebook
+
+**Concept map**:
+The structured set of concepts, disciplinary skills, and relationships between them (such as prerequisite steps or cause-and-effect links) synthesized from a **Learning module**'s materials at ingestion. Distinguishes **core** concepts (required for the **Diagnostic** and **Capstone**) from optional **enrichment** details, and records any **source notes** where uploaded materials contained errors or contradictions.
+_Avoid_: Knowledge graph (implies graph-database infrastructure), syllabus (implies a full-term curriculum), checklist (implies flat rote memorization)
 
 **Diagnostic**:
 An adaptive assessment at the start of a **Learning module** that identifies what the student remembers and where their understanding has gaps. Begins open-ended, then narrows with targeted questions that adjust in difficulty.
@@ -25,7 +29,7 @@ The structured remediation sequence that follows a **Diagnostic**: terminology r
 _Avoid_: Remediation, review (overloaded with spaced review)
 
 **Capstone**:
-The explain-it-back synthesis exercise that closes a **Learning module**. The student writes a complete explanation of the core concepts as if teaching someone who knows nothing. AI-evaluated against source material; model answer shown.
+The explain-it-back synthesis exercise that closes a **Learning module**. The student writes a complete explanation of the core concepts from the **Concept map** as if teaching someone who knows nothing. AI-evaluated against the module's **Concept map** and source material; model answer shown.
 _Avoid_: Final, test, assessment
 
 **Enrichment**:
