@@ -38,3 +38,15 @@ Extended material (~30 minutes) offered to students who complete a **Capstone** 
 **BYOK (Bring Your Own Key)**:
 A per-student LLM API key uploaded by a parent, allowing that student's sessions to run on a provider and model of their choice instead of the shared operator key.
 _Avoid_: API key (too generic)
+
+**Feedback report**:
+A text submission from a student describing a problem, point of confusion, or suggestion about their current view or study activity. Enters the **Triage queue** in an unaddressed state until reviewed, and is not visible to the student after submission.
+_Avoid_: Feedback (ambiguous with tutoring feedback given to the student), bug report, ticket
+
+**Screen context**:
+The structured text content of the key elements displayed on a student's screen when a **Feedback report** is submitted, included only with the student's consent.
+_Avoid_: Screenshot (implies a visual image), telemetry, session dump
+
+**Triage queue**:
+The operator-facing queue of unaddressed **Feedback reports** awaiting review and triage.
+_Avoid_: Issue tracker, backlog
