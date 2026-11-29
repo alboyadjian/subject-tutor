@@ -5,6 +5,7 @@
 # local.name_prefix to keep environments apart.
 
 data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
 
 locals {
   name_prefix = "${var.project}-${var.environment}"
@@ -13,6 +14,22 @@ locals {
     ? aws_route53_zone.delegated[0].zone_id
     : var.route53_zone_id
   )
+  custom_domain_enabled = var.domain_name != null && local.route53_zone_id != null
+  public_url = (
+    local.custom_domain_enabled
+    ? "https://${var.domain_name}"
+    : aws_apigatewayv2_api.http.api_endpoint
+  )
+
+  oauth_client_id_param     = "/${var.project}/${var.environment}/oauth-client-id"
+  oauth_client_secret_param = "/${var.project}/${var.environment}/oauth-client-secret"
+  session_secret_param      = "/${var.project}/${var.environment}/session-secret"
+
+  ssm_parameter_arns = [
+    "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.oauth_client_id_param}",
+    "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.oauth_client_secret_param}",
+    "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.session_secret_param}",
+  ]
 }
 
 resource "aws_route53_zone" "delegated" {

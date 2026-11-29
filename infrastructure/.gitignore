@@ -4,6 +4,7 @@
 # Terraform / Terragrunt working files
 .terragrunt-cache/
 .terraform/
+.terraform-build/
 *.tfstate
 *.tfstate.*
 *.tfplan
