@@ -1,4 +1,4 @@
-# `agent_docs/`
+# `docs/agents/`
 
 Detailed reference documents for AI agents working on this repository. Files here are disclosed reference: they stay out of context until a pointer in `AGENTS.md` triggers reading them.
 
@@ -11,7 +11,7 @@ Keep environment facts discoverable from config files and directory listings out
 
 ## Adding a doc
 
-1. Create `agent_docs/<topic>.md` with one cohesive topic per file.
+1. Create `docs/agents/<topic>.md` with one cohesive topic per file.
 2. Add a context pointer in `AGENTS.md` under `## Context pointers`:
    - Front-load the leading topic word.
    - Name the concrete task or branch that triggers reading it.
