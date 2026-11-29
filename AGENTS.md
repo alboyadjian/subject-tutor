@@ -15,3 +15,13 @@ When adding a file to `docs/agents/`, add a pointer here that front-loads the to
 ## Context pointers
 
 - **Authoring `docs/agents/`**: read [`docs/agents/README.md`](docs/agents/README.md) when creating a new reference doc or deciding whether detail belongs in `AGENTS.md` or `docs/agents/`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs for this repo live as GitHub issues (`alboyadjian/subject-tutor`). See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root, created lazily). See `docs/agents/domain.md`.
