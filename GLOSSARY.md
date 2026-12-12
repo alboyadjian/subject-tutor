@@ -13,12 +13,20 @@ The students who share materials for the same **Subject** — everyone in Year 7
 _Avoid_: Class, cohort
 
 **Learning module**:
-One student's personal study unit for a topic or set of materials within a **Subject**. Holds ingested materials, a **Concept map**, diagnostic results, gap-filling progress, and capstone state.
+One student's personal study unit for a topic or set of **Materials** within a **Subject**. Holds ingested **Materials**, a **Concept map**, **Diagnostic** results, **Gap-filling** progress, **Mastery** states, and **Capstone** state.
 _Avoid_: Course, notebook
 
+**Material**:
+A single file or note uploaded to a **Learning module**, such as a study guide, slide deck, or problem worksheet.
+_Avoid_: Source (clashes with primary/secondary historical sources inside humanities content), document
+
 **Concept map**:
-The structured set of concepts, disciplinary skills, and relationships between them (such as prerequisite steps or cause-and-effect links) synthesized from a **Learning module**'s materials at ingestion. Distinguishes **core** concepts (required for the **Diagnostic** and **Capstone**) from optional **enrichment** details, and records any **source notes** where uploaded materials contained errors or contradictions.
+The structured set of concepts, disciplinary skills, and relationships between them (such as prerequisite steps or cause-and-effect links) synthesized from a **Learning module**'s **Materials** at ingestion. Distinguishes **core** concepts (required for the **Diagnostic** and **Capstone**) from optional **enrichment** details, and records any **source notes** where uploaded **Materials** contained errors or contradictions.
 _Avoid_: Knowledge graph (implies graph-database infrastructure), syllabus (implies a full-term curriculum), checklist (implies flat rote memorization)
+
+**Mastery**:
+A student's current understanding state on a single node of a **Concept map** (`unassessed`, `gap`, `practising`, `ready`, or `secure`), derived from their recorded attempts across the **Diagnostic**, **Gap-filling**, and **Capstone**.
+_Avoid_: Score (refers to module-level coverage), grade
 
 **Diagnostic**:
 An adaptive assessment at the start of a **Learning module** that identifies what the student remembers and where their understanding has gaps. Begins open-ended, then narrows with targeted questions that adjust in difficulty.
