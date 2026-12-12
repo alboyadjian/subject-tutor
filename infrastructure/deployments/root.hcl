@@ -8,6 +8,9 @@
 #   config.local.yaml  unversioned, account-specific (profile, bucket names, domains)
 # Every merged key is passed to the stack as an input variable.
 
+terraform_version_constraint  = "= 1.8.2"
+terragrunt_version_constraint = ">= 0.57.0"
+
 locals {
   root_dir        = get_parent_terragrunt_dir()
   unit_path       = path_relative_to_include()
@@ -55,6 +58,11 @@ terraform {
     commands  = get_terraform_commands_that_need_locking()
     arguments = ["-lock-timeout=10m"]
   }
+
+  extra_arguments "lockfile_readonly" {
+    commands  = ["init"]
+    arguments = ["-lockfile=readonly"]
+  }
 }
 
 remote_state {
@@ -81,16 +89,16 @@ generate "provider" {
   if_exists = "overwrite_terragrunt"
   contents  = <<-EOF
     terraform {
-      required_version = ">= 1.6.0"
+      required_version = "= 1.8.2"
 
       required_providers {
         aws = {
           source  = "hashicorp/aws"
-          version = "~> 6.0"
+          version = "= 6.75.0"
         }
         archive = {
           source  = "hashicorp/archive"
-          version = "~> 2.0"
+          version = "= 2.8.1"
         }
       }
     }

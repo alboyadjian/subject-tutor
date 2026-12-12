@@ -58,7 +58,7 @@ Every merged key is passed to the stack as a Terraform input variable. The stack
 
 - An AWS account and an IAM identity that can create S3, DynamoDB and application resources
 - [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), with a profile configured (`aws configure --profile <name>`, `aws configure sso`, or `aws login`)
-- [Terraform](https://developer.hashicorp.com/terraform/install) 1.6 or later
+- [Terraform](https://developer.hashicorp.com/terraform/install) 1.8.2 (exact version pinned in `deployments/root.hcl`)
 - [Terragrunt](https://terragrunt.gruntwork.io/docs/getting-started/install/) 0.57 or later
 
 Check that your profile works:
@@ -168,7 +168,15 @@ When you want a custom domain under a parent domain you control (for example, de
 - **Settings:** declare a variable in `stacks/variables.tf`. If the value is the same for everyone who clones the repo, add it to a `config.yaml`. If it is account-specific (domain names, URLs, certificate ARNs, hosted zone IDs, bucket names), add it to your `config.local.yaml` and document it in `deployments/config.local.yaml.example`.
 - **Secrets:** don't put them in config files, versioned or local. Store them in SSM Parameter Store or Secrets Manager and reference them by name.
 
-Commit the `.terraform.lock.hcl` files that `init` creates in the environment directories. They pin provider versions for everyone.
+Commit the `.terraform.lock.hcl` files in every environment directory (`deployments/dev/`, `deployments/prod/`). `deployments/root.hcl` pins exact Terraform CLI and provider versions and passes `-lockfile=readonly` to `terraform init`, so `init` fails closed if a provider is missing from the lockfile or a checksum changes. When intentionally adding or bumping a provider in `deployments/root.hcl`, update the multi-platform lockfile across environments with:
+
+```sh
+terragrunt providers lock \
+  -platform=darwin_amd64 \
+  -platform=darwin_arm64 \
+  -platform=linux_amd64 \
+  -platform=linux_arm64
+```
 
 ## Troubleshooting
 
