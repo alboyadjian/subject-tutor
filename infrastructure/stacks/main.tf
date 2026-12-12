@@ -14,7 +14,10 @@ locals {
     ? aws_route53_zone.delegated[0].zone_id
     : var.route53_zone_id
   )
-  custom_domain_enabled = var.domain_name != null && local.route53_zone_id != null
+  custom_domain_enabled = (
+    var.domain_name != null
+    && (var.hosted_zone_domain != null || var.route53_zone_id != null)
+  )
   public_url = (
     local.custom_domain_enabled
     ? "https://${var.domain_name}"
