@@ -16,6 +16,7 @@ When adding a file to `docs/agents/`, add a pointer here that front-loads the to
 
 - **Infrastructure (Terraform/Terragrunt)**: read [`infrastructure/README.md`](infrastructure/README.md) before changing anything under `infrastructure/`. Account-specific values go only in unversioned `config.local.yaml` files.
 - **Privacy policy & data handling**: read [`docs/agents/privacy.md`](docs/agents/privacy.md) whenever touching auth, cookies or `localStorage`, DynamoDB/S3 schemas, external API payloads, feedback capture, or data erasure.
+- **Source material derivation**: read [`docs/agents/source-material.md`](docs/agents/source-material.md) when turning textbooks or other class materials (including AnyFlip flipbooks) into study outlines.
 - **Authoring `docs/agents/`**: read [`docs/agents/README.md`](docs/agents/README.md) when creating a new reference doc or deciding whether detail belongs in `AGENTS.md` or `docs/agents/`.
 
 ## Agent skills
