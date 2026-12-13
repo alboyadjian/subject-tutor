@@ -1,0 +1,134 @@
+<article class="card privacy-page">
+  <header class="privacy-header">
+    <h1>Privacy Policy</h1>
+    <p class="muted">
+      <strong>Effective date:</strong>
+      <%= escape_html(PrivacyContract::EFFECTIVE_DATE) %>
+    </p>
+  </header>
+
+  <p>
+    Subject Tutor is built for Year 7 students (around 11–12 years old).
+    We keep things simple: we only save what you need to study, and we never
+    save your real name or email address in our database.
+  </p>
+
+  <section class="privacy-section">
+    <h2>1. What stays only in your browser</h2>
+    <p>
+      Some things stay on your own device and are never saved in our database:
+    </p>
+    <ul>
+      <li>
+        <strong>Your greeting cookie (<code>subject_tutor.session</code>):</strong>
+        When you sign in with Google, your <code>display_name</code> stays
+        inside a signed, locked (HttpOnly) browser cookie so the header can say
+        hi to you. It expires after 14 days.
+      </li>
+      <li>
+        <strong>Your browser helper settings (<code>localStorage</code>):</strong>
+        <ul>
+          <li>
+            <code>st_feedback_include_context</code> remembers if you checked
+            the box to share your screen text with a Feedback report.
+          </li>
+          <li>
+            <code>st_capstone_draft</code> saves your work-in-progress Capstone
+            answer in your browser so you do not lose your typing.
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </section>
+
+  <section class="privacy-section">
+    <h2>2. What we save in private, encrypted AWS storage</h2>
+    <p>
+      Our database (DynamoDB) and file storage (S3) are encrypted and never
+      store your real name or email address:
+    </p>
+    <ul>
+      <li>
+        <strong><code>STUDENT#</code>:</strong>
+        Your account uses a random Google ID number
+        (<code>google_&lt;sub&gt;</code>) and short initials like
+        <code>AB</code> or <code>AB2</code>. It also stores your subjects,
+        30-day usage counters (which automatically delete after 30 days), and
+        any parent-added BYOK AI key (locked with AWS KMS encryption).
+      </li>
+      <li>
+        <strong><code>MODULE#</code>:</strong>
+        Your Learning modules, Concept maps, Diagnostic answers, Gap-filling
+        practice, Mastery states, and Capstone work.
+      </li>
+      <li>
+        <strong><code>students/&lt;account_id&gt;/</code> (S3):</strong>
+        Your private folder for uploaded class Materials, study bundles, and
+        slide images.
+      </li>
+      <li>
+        <strong><code>EMAIL_HMAC#</code>:</strong>
+        A one-way scrambled code made from your email. We cannot read your email
+        from it, but if your parent asks us to delete your account by email, we
+        can use this code to find and delete the right records.
+      </li>
+      <li>
+        <strong><code>META</code>:</strong>
+        App settings, scrambled allowlist codes, initials counters, and shared
+        daily usage counters (auto-deleted after 30 days).
+      </li>
+      <li>
+        <strong><code>FEEDBACK#</code>:</strong>
+        If you send a Feedback report, we save your message (and Screen context
+        only if you check the consent box).
+      </li>
+    </ul>
+  </section>
+
+  <section class="privacy-section">
+    <h2>3. What gets sent to the AI and outside services</h2>
+    <p>
+      When you study, we send only your class Materials and your study answers
+      to the AI — <strong>never your name or email</strong>.
+      Here are all the outside services this app talks to:
+    </p>
+    <ul>
+      <li>
+        <strong>
+          <code>accounts.google.com</code>,
+          <code>oauth2.googleapis.com</code>,
+          <code>openidconnect.googleapis.com</code>:
+        </strong>
+        Used when you sign in with your school Google account.
+      </li>
+      <li>
+        <strong><code>generativelanguage.googleapis.com</code>:</strong>
+        Google Gemini AI, our default study tutor.
+      </li>
+      <li>
+        <strong>
+          <code>api.openai.com</code> and <code>api.anthropic.com</code>:
+        </strong>
+        Only used if a parent adds their own BYOK key in Settings.
+      </li>
+      <li>
+        <strong><code>cdn.jsdelivr.net</code>:</strong>
+        Loads the KaTeX library so maths fractions and equations look neat in
+        your browser.
+      </li>
+    </ul>
+  </section>
+
+  <section class="privacy-section">
+    <h2>4. Deleting your data (Right to be forgotten)</h2>
+    <p>
+      You or your parent can ask to erase your account at any time.
+      When we erase an account, we delete your <code>STUDENT#</code> profile,
+      subjects, BYOK key, usage counters, <code>MODULE#</code> data,
+      <code>EMAIL_HMAC#</code> lookup, and everything in your
+      <code>students/&lt;account_id&gt;/</code> S3 folder.
+      Any Feedback reports you sent are anonymized to <code>[erased]</code> so
+      they can never be linked back to you.
+    </p>
+  </section>
+</article>

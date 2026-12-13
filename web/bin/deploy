@@ -7,7 +7,8 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "$script_dir/.." && pwd)"
+web_root="$(cd "$script_dir/.." && pwd)"
+repo_root="$(cd "$web_root/.." && pwd)"
 
 env_name="dev"
 env_set=false
@@ -17,7 +18,7 @@ profile_cli_set=false
 region="${AWS_REGION:-}"
 dry_run=false
 output_zip=""
-source_dir="$repo_root"
+source_dir="$web_root"
 
 usage() {
   cat <<'EOF'
@@ -296,7 +297,14 @@ rsync -a \
   --exclude 'log' \
   --exclude 'vendor/bundle' \
   --exclude 'docker-compose.yml' \
+  --exclude 'eslint.config.mjs' \
+  --exclude 'node_modules' \
+  --exclude 'package.json' \
+  --exclude '.rubocop.yml' \
   --exclude 'skills-lock.json' \
+  --exclude '.yarn' \
+  --exclude '.yarnrc.yml' \
+  --exclude 'yarn.lock' \
   "$source_dir/" "$stage_dir/"
 
 mkdir -p "$stage_dir/vendor"

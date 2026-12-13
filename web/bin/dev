@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Starts LocalStack (DynamoDB, S3, KMS), provisions local resources idempotently,
+# and launches the Sinatra Rack app via rackup.
+#
+# Usage: bin/dev [--bootstrap-only]
+
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+web_root="$(cd "$script_dir/.." && pwd)"
+cd "$web_root"
+
+bootstrap_only=false
+if [[ "${1:-}" == "--bootstrap-only" ]]; then
+  bootstrap_only=true
+elif [[ -n "${1:-}" ]]; then
+  echo "Usage: bin/dev [--bootstrap-only]" >&2
+  exit 1
+fi
+
+if [[ -f "$web_root/.env.local" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$web_root/.env.local"
+  set +a
+fi
+
+export RACK_ENV="${RACK_ENV:-development}"
+export AWS_ENDPOINT_URL="${AWS_ENDPOINT_URL:-http://127.0.0.1:4566}"
+export AWS_REGION="${AWS_REGION:-us-east-1}"
+export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-test}"
+export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-test}"
+export APP_TABLE="${APP_TABLE:-subject-tutor-dev}"
+export MATERIALS_BUCKET="${MATERIALS_BUCKET:-subject-tutor-dev-materials}"
+export BYOK_KMS_KEY_ID="${BYOK_KMS_KEY_ID:-alias/subject-tutor-dev-byok}"
+export PUBLIC_URL="${PUBLIC_URL:-http://127.0.0.1:9292}"
+export JOBS_RUNNER="${JOBS_RUNNER:-inline}"
+
+localstack_ready() {
+  local health_json
+  health_json="$(curl -sf http://127.0.0.1:4566/_localstack/health 2>/dev/null || true)"
+  [[ -n "$health_json" ]] && ruby -rjson -e '
+    services = JSON.parse(ARGV[0]).fetch("services", {})
+    ok = %w[dynamodb s3 kms].all? { |s| %w[running available].include?(services[s]) }
+    exit(ok ? 0 : 1)
+  ' "$health_json" 2>/dev/null
+}
+
+if localstack_ready; then
+  echo "Using existing LocalStack on 127.0.0.1:4566."
+else
+  if docker compose version >/dev/null 2>&1; then
+    compose_cmd=(docker compose)
+  elif command -v docker-compose >/dev/null 2>&1; then
+    compose_cmd=(docker-compose)
+  else
+    echo "Docker Compose is required to run LocalStack." >&2
+    exit 1
+  fi
+
+  echo "Starting LocalStack..."
+  "${compose_cmd[@]}" up -d localstack
+
+  echo "Waiting for LocalStack DynamoDB, S3, and KMS on 127.0.0.1:4566..."
+  ready=false
+  for _ in $(seq 1 45); do
+    if localstack_ready; then
+      ready=true
+      break
+    fi
+    sleep 1
+  done
+
+  if [[ "$ready" != true ]]; then
+    echo "Timed out waiting for LocalStack services (dynamodb, s3, kms)." >&2
+    exit 1
+  fi
+fi
+
+echo "Ensuring local DynamoDB table, S3 bucket, and KMS key..."
+bundle exec ruby -Imodels:services:lib -rconfig -rstore -e '
+  Store.new.ensure_local_resources!
+  puts "LocalStack resources ready (table=#{Config.app_table}, bucket=#{Config.materials_bucket}, kms=#{Config.byok_kms_key_id})"
+'
+
+if [[ "$bootstrap_only" == true ]]; then
+  exit 0
+fi
+
+exec bundle exec rackup -o 127.0.0.1 -p "${PORT:-9292}" config.ru

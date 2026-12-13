@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require_relative '../services/pii_guard'
+
+module Schema
+  PK = 'PK'
+  SK = 'SK'
+  GSI1_NAME = 'GSI1'
+  GSI1PK = 'GSI1PK'
+  GSI1SK = 'GSI1SK'
+  GSI2_NAME = 'GSI2'
+  GSI2PK = 'GSI2PK'
+  GSI2SK = 'GSI2SK'
+  TTL_ATTR = 'ttl_epoch'
+
+  FORBIDDEN_PII_KEYS = PiiGuard::FORBIDDEN_PII_KEYS
+  PlaintextPIIError = PiiGuard::PlaintextPIIError
+
+  class << self
+    def meta_pk = 'META'
+    def allowlist_sk = 'ALLOWLIST'
+    def initials_sk(initials) = "INITIALS##{initials}"
+    def email_hmac_pk(hmac_hex) = "EMAIL_HMAC##{hmac_hex}"
+    def account_sk = 'ACCOUNT'
+    def student_pk(account_id) = "STUDENT##{account_id}"
+    def profile_sk = 'PROFILE'
+    def byok_sk = 'BYOK'
+    def subject_sk(subject_id) = "SUBJECT##{subject_id}"
+    def usage_sk(date_str) = "USAGE##{date_str}"
+    def module_pk(module_id) = "MODULE##{module_id}"
+    def module_meta_sk = 'META'
+    def material_sk(material_id) = "MATERIAL##{material_id}"
+    def concept_map_sk(version = 'v1') = "CONCEPT_MAP##{version}"
+    def mastery_sk(concept_id) = "MASTERY##{concept_id}"
+    def feedback_pk(feedback_id) = "FEEDBACK##{feedback_id}"
+    def feedback_status_gsi1pk(status_name) = "FEEDBACK_STATUS##{status_name}"
+
+    def assert_no_pii!(payload, path: '$')
+      PiiGuard.check_payload!(payload, path:)
+    end
+
+    def assert_no_pii_in_update!(
+      update_expression:,
+      expression_attribute_names: nil,
+      expression_attribute_values: nil
+    )
+      PiiGuard.check_update!(
+        expression_attribute_names:,
+        expression_attribute_values:,
+        update_expression:
+      )
+    end
+  end
+end

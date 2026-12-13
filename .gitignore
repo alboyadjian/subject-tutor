@@ -1,3 +1,13 @@
 localdocs/
 *.local.*
 .DS_Store
+vendor/bundle/
+.bundle/
+.env.local
+tmp/
+log/
+node_modules/
+web/.yarn/*
+!web/.yarn/releases
+.yarn/*
+!.yarn/releases

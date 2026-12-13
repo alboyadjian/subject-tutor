@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= escape_html(@page_title || 'Subject Tutor') %></title>
+  <link rel="stylesheet" href="/stylesheets/app.css">
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css"
+    crossorigin="anonymous">
+  <script
+    defer
+    src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.js"
+    crossorigin="anonymous"></script>
+  <script
+    defer
+    src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/contrib/auto-render.min.js"
+    crossorigin="anonymous"></script>
+  <script type="module" src="/javascripts/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="/">Subject Tutor</a>
+      <nav class="header-nav" aria-label="Primary">
+        <% if current_display_name %>
+          <span class="greeting">Hi, <%= escape_html(current_display_name) %></span>
+        <% end %>
+        <a href="/privacy">Privacy Policy</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <main class="study-column" id="study-column">
+      <%= yield %>
+    </main>
+
+    <aside class="feedback-rail" id="feedback-rail" aria-label="Feedback report">
+      <section class="feedback-card">
+        <h2>Feedback report</h2>
+        <p class="muted">
+          Spot something confusing or broken? The write-only feedback form will
+          live right here on every screen.
+        </p>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>Subject Tutor · Year 7 Study Helper</span>
+      <a href="/privacy">Privacy Policy</a>
+    </div>
+  </footer>
+</body>
+</html>
