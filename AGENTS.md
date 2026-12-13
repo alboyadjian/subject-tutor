@@ -1,6 +1,6 @@
 # Subject Tutor
 
-Lightweight web application helping students study assigned class materials. Integrates with NotebookLM to leverage its native features while adding customization features tailored to individual classes.
+Lightweight open-source web application helping Year 7 students internalize core concepts and disciplinary skills from their assigned class materials through an adaptive diagnostic → gap-filling → explain-it-back capstone loop.
 
 ## Rules
 
@@ -15,6 +15,7 @@ When adding a file to `docs/agents/`, add a pointer here that front-loads the to
 ## Context pointers
 
 - **Infrastructure (Terraform/Terragrunt)**: read [`infrastructure/README.md`](infrastructure/README.md) before changing anything under `infrastructure/`. Account-specific values go only in unversioned `config.local.yaml` files.
+- **Privacy policy & data handling**: read [`docs/agents/privacy.md`](docs/agents/privacy.md) whenever touching auth, cookies or `localStorage`, DynamoDB/S3 schemas, external API payloads, feedback capture, or data erasure.
 - **Authoring `docs/agents/`**: read [`docs/agents/README.md`](docs/agents/README.md) when creating a new reference doc or deciding whether detail belongs in `AGENTS.md` or `docs/agents/`.
 
 ## Agent skills
