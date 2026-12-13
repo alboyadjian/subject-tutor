@@ -33,6 +33,46 @@ output "lambda_function_name" {
   value       = aws_lambda_function.app.function_name
 }
 
+output "lambda_function_arn" {
+  description = "ARN of the environment's Lambda function."
+  value       = aws_lambda_function.app.arn
+}
+
+output "dynamodb_table_name" {
+  description = "Name of the single-table DynamoDB table."
+  value       = aws_dynamodb_table.app.name
+}
+
+output "dynamodb_table_arn" {
+  description = "ARN of the single-table DynamoDB table."
+  value       = aws_dynamodb_table.app.arn
+}
+
+output "materials_bucket_name" {
+  description = "Name of the private S3 bucket for study materials and normalized bundles."
+  value       = aws_s3_bucket.materials.bucket
+}
+
+output "materials_bucket_arn" {
+  description = "ARN of the private S3 bucket for study materials and normalized bundles."
+  value       = aws_s3_bucket.materials.arn
+}
+
+output "byok_kms_key_id" {
+  description = "Key ID of the customer-managed KMS key for BYOK LLM API keys."
+  value       = aws_kms_key.byok.key_id
+}
+
+output "byok_kms_key_arn" {
+  description = "ARN of the customer-managed KMS key for BYOK LLM API keys."
+  value       = aws_kms_key.byok.arn
+}
+
+output "byok_kms_key_alias" {
+  description = "Alias of the customer-managed KMS key for BYOK LLM API keys."
+  value       = aws_kms_alias.byok.name
+}
+
 output "oauth_client_id_param" {
   description = "SSM Parameter Store name for the OAuth client ID."
   value       = aws_ssm_parameter.oauth_client_id.name
@@ -46,4 +86,14 @@ output "oauth_client_secret_param" {
 output "session_secret_param" {
   description = "SSM Parameter Store name for the session HMAC secret."
   value       = aws_ssm_parameter.session_secret.name
+}
+
+output "gemini_api_key_param" {
+  description = "SSM Parameter Store name for the shared operator Gemini API key."
+  value       = aws_ssm_parameter.gemini_api_key.name
+}
+
+output "email_hmac_secret_param" {
+  description = "SSM Parameter Store name for the email HMAC pepper."
+  value       = aws_ssm_parameter.email_hmac_secret.name
 }

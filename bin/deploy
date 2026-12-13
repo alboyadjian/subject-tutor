@@ -1,0 +1,377 @@
+#!/usr/bin/env bash
+# Packages the Ruby 3.4 Sinatra application with linux/arm64 gems inside Docker
+# and deploys the zip artifact + handler/env configuration to AWS Lambda.
+#
+# Usage: bin/deploy [options] [environment]
+
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "$script_dir/.." && pwd)"
+
+env_name="dev"
+env_set=false
+function_name="${LAMBDA_FUNCTION_NAME:-}"
+profile="${AWS_PROFILE:-}"
+profile_cli_set=false
+region="${AWS_REGION:-}"
+dry_run=false
+output_zip=""
+source_dir="$repo_root"
+
+usage() {
+  cat <<'EOF'
+Usage: bin/deploy [options] [environment]
+
+Package the application for AWS Lambda (ruby3.4, linux/arm64) and deploy it.
+
+Options:
+  --env <env>              Target environment (default: dev)
+  --function-name <name>   Override Lambda function name (default: <project>-<env>)
+  --profile <profile>      AWS CLI profile (default: AWS_PROFILE or config)
+  --region <region>        AWS region (default: AWS_REGION or config)
+  --dry-run                Build and verify the zip package without calling AWS
+  --package-only           Alias for --dry-run
+  --output <zip-path>      Write the package zip to <zip-path> (implies persistence)
+  --source-dir <dir>       Source directory to package (default: repo root)
+  -h, --help               Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --env)
+      [[ $# -ge 2 ]] || { echo "Missing value for --env" >&2; exit 1; }
+      env_name="$2"
+      env_set=true
+      shift 2
+      ;;
+    --function-name)
+      [[ $# -ge 2 ]] || { echo "Missing value for --function-name" >&2; exit 1; }
+      function_name="$2"
+      shift 2
+      ;;
+    --profile)
+      [[ $# -ge 2 ]] || { echo "Missing value for --profile" >&2; exit 1; }
+      profile="$2"
+      profile_cli_set=true
+      shift 2
+      ;;
+    --region)
+      [[ $# -ge 2 ]] || { echo "Missing value for --region" >&2; exit 1; }
+      region="$2"
+      shift 2
+      ;;
+    --dry-run|--package-only)
+      dry_run=true
+      shift
+      ;;
+    --output)
+      [[ $# -ge 2 ]] || { echo "Missing value for --output" >&2; exit 1; }
+      output_zip="$2"
+      shift 2
+      ;;
+    --source-dir)
+      [[ $# -ge 2 ]] || { echo "Missing value for --source-dir" >&2; exit 1; }
+      source_dir="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "Unknown option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+    *)
+      if [[ "$env_set" == true ]]; then
+        echo "Unexpected argument: $1" >&2
+        exit 1
+      fi
+      env_name="$1"
+      env_set=true
+      shift
+      ;;
+  esac
+done
+
+source_dir="$(cd "$source_dir" && pwd)"
+deployments_dir="$repo_root/infrastructure/deployments"
+
+config_files=(
+  "$deployments_dir/config.yaml"
+  "$deployments_dir/config.local.yaml"
+  "$deployments_dir/$env_name/config.yaml"
+  "$deployments_dir/$env_name/config.local.yaml"
+)
+
+# Prints the value of a top-level key from flat YAML config files; deeper files win.
+config_value() {
+  local key="$1" value="" file line
+  for file in "${config_files[@]}"; do
+    [[ -f "$file" ]] || continue
+    line="$(grep -E "^${key}:" "$file" | tail -n 1 || true)"
+    [[ -n "$line" ]] || continue
+    line="${line#*:}"
+    line="${line%%#*}"
+    line="$(echo "$line" | sed -E 's/^[[:space:]]*["'\'']?//; s/["'\'']?[[:space:]]*$//')"
+    [[ -n "$line" ]] && value="$line"
+  done
+  echo "$value"
+}
+
+sha256_file() {
+  local path="$1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$path" | awk '{print $1}'
+  else
+    shasum -a 256 "$path" | awk '{print $1}'
+  fi
+}
+
+resolve_abs_path() {
+  local path="$1"
+  local dir base
+  dir="$(dirname "$path")"
+  base="$(basename "$path")"
+  mkdir -p "$dir"
+  echo "$(cd "$dir" && pwd)/$base"
+}
+
+project="$(config_value project)"
+[[ -n "$project" ]] || project="subject-tutor"
+[[ -n "$region" ]] || region="$(config_value aws_region)"
+[[ -n "$region" ]] || region="us-east-1"
+if [[ "$profile_cli_set" == false && -z "$profile" ]]; then
+  profile="$(config_value aws_profile)"
+fi
+account_id="$(config_value aws_account_id)"
+[[ -n "$function_name" ]] || function_name="${project}-${env_name}"
+
+# Validate local build prerequisites.
+for cmd in docker rsync zip; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "Required command not found: $cmd" >&2
+    exit 1
+  fi
+done
+
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker daemon is not running or not reachable." >&2
+  exit 1
+fi
+
+if [[ -z "$function_name" ]]; then
+  echo "Lambda function name could not be determined. Pass --function-name." >&2
+  exit 1
+fi
+
+if [[ -z "$region" ]]; then
+  echo "AWS region could not be determined. Pass --region." >&2
+  exit 1
+fi
+
+if [[ ! -f "$source_dir/Gemfile" || ! -f "$source_dir/Gemfile.lock" ]]; then
+  echo "Missing Gemfile or Gemfile.lock in $source_dir" >&2
+  exit 1
+fi
+
+if git -C "$source_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if git -C "$source_dir" ls-files --error-unmatch Gemfile.lock >/dev/null 2>&1; then
+    if ! git -C "$source_dir" diff --quiet -- Gemfile.lock || ! git -C "$source_dir" diff --cached --quiet -- Gemfile.lock; then
+      echo "Gemfile.lock has uncommitted changes in $source_dir. Commit or revert them before deploying." >&2
+      exit 1
+    fi
+  fi
+fi
+
+aws_args=(--region "$region")
+if [[ "$dry_run" == false ]]; then
+  for cmd in aws ruby; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+      echo "Required command not found for live deploy: $cmd" >&2
+      exit 1
+    fi
+  done
+
+  if [[ -z "$profile" && -z "${AWS_ACCESS_KEY_ID:-}" ]]; then
+    echo "No AWS profile or credentials configured. Pass --profile, set AWS_PROFILE, or configure aws_profile in config.local.yaml." >&2
+    exit 1
+  fi
+
+  [[ -n "$profile" ]] && aws_args+=(--profile "$profile")
+
+  caller_account="$(aws "${aws_args[@]}" sts get-caller-identity --query Account --output text)"
+  if [[ -n "$account_id" && "$caller_account" != "$account_id" ]]; then
+    echo "AWS credentials are for account $caller_account but aws_account_id is $account_id." >&2
+    exit 1
+  fi
+fi
+
+work_dir="$(mktemp -d)"
+cleanup() {
+  rm -rf "$work_dir"
+}
+trap cleanup EXIT
+
+build_dir="$work_dir/build"
+stage_dir="$work_dir/stage"
+mkdir -p "$build_dir" "$stage_dir"
+
+if [[ -n "$output_zip" ]]; then
+  zip_path="$(resolve_abs_path "$output_zip")"
+else
+  zip_path="$work_dir/${function_name}.zip"
+fi
+
+cp "$source_dir/Gemfile" "$build_dir/Gemfile"
+cp "$source_dir/Gemfile.lock" "$build_dir/Gemfile.lock"
+[[ -f "$source_dir/.ruby-version" ]] && cp "$source_dir/.ruby-version" "$build_dir/.ruby-version"
+
+lock_hash_before="$(sha256_file "$build_dir/Gemfile.lock")"
+bundler_version="$(awk '/^BUNDLED WITH$/{getline; gsub(/^[[:space:]]+|[[:space:]]+$/, ""); print; exit}' "$build_dir/Gemfile.lock")"
+
+echo "Building linux/arm64 gems in public.ecr.aws/sam/build-ruby3.4:latest (Bundler: ${bundler_version:-default})..."
+docker run --rm --platform linux/arm64 \
+  -v "$build_dir:/var/task" \
+  -w /var/task \
+  -e "BUNDLER_VERSION=$bundler_version" \
+  public.ecr.aws/sam/build-ruby3.4:latest \
+  bash -euo pipefail -c '
+    if [[ -n "${BUNDLER_VERSION:-}" ]]; then
+      if ! gem list -i bundler -v "$BUNDLER_VERSION" >/dev/null 2>&1; then
+        gem install bundler -v "$BUNDLER_VERSION" --no-document
+      fi
+      bundle_cmd=(bundle "_${BUNDLER_VERSION}_")
+    else
+      bundle_cmd=(bundle)
+    fi
+
+    "${bundle_cmd[@]}" config set --local deployment true
+    "${bundle_cmd[@]}" config set --local without "development test"
+    "${bundle_cmd[@]}" config set --local path "vendor/bundle"
+    "${bundle_cmd[@]}" install --jobs 4 --retry 3
+  '
+
+lock_hash_after="$(sha256_file "$build_dir/Gemfile.lock")"
+if [[ "$lock_hash_before" != "$lock_hash_after" ]]; then
+  echo "Error: Gemfile.lock was modified during bundle install." >&2
+  exit 1
+fi
+
+gem_dirs=( "$build_dir"/vendor/bundle/ruby/*/gems )
+if [[ ! -d "${gem_dirs[0]}" ]]; then
+  echo "Error: vendor/bundle/ruby/*/gems was not created." >&2
+  exit 1
+fi
+
+# Verify critical runtime gems listed in Gemfile.lock are present in the bundle.
+for gem_name in sinatra kramdown; do
+  if grep -Eq "^[[:space:]]+${gem_name} \(" "$build_dir/Gemfile.lock"; then
+    if ! ls -d "$build_dir"/vendor/bundle/ruby/*/gems/"${gem_name}"-[0-9]* >/dev/null 2>&1; then
+      echo "Error: expected gem '$gem_name' missing from vendor/bundle." >&2
+      exit 1
+    fi
+  fi
+done
+
+echo "Staging application files..."
+rsync -a \
+  --exclude '.git' \
+  --exclude '.github' \
+  --exclude '.agents' \
+  --exclude '.bundle' \
+  --exclude '.env' \
+  --exclude '.env.*' \
+  --exclude '*.local.*' \
+  --exclude '.DS_Store' \
+  --exclude 'localdocs' \
+  --exclude 'infrastructure' \
+  --exclude 'spec' \
+  --exclude 'docs' \
+  --exclude 'bin' \
+  --exclude 'tmp' \
+  --exclude 'log' \
+  --exclude 'vendor/bundle' \
+  --exclude 'docker-compose.yml' \
+  --exclude 'skills-lock.json' \
+  "$source_dir/" "$stage_dir/"
+
+mkdir -p "$stage_dir/vendor"
+cp -R "$build_dir/vendor/bundle" "$stage_dir/vendor/bundle"
+
+# Guard against accidental inclusion of excluded directories or local files.
+for forbidden in .bundle localdocs infrastructure spec; do
+  if [[ -e "$stage_dir/$forbidden" ]]; then
+    echo "Error: forbidden path '$forbidden' found in staged artifact." >&2
+    exit 1
+  fi
+done
+if find "$stage_dir" -name '*.local.*' -print -quit | grep -q .; then
+  echo "Error: local config file (*.local.*) found in staged artifact." >&2
+  exit 1
+fi
+
+if git -C "$source_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git_branch="$(git -C "$source_dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)"
+  git_sha="$(git -C "$source_dir" rev-parse --short HEAD 2>/dev/null || echo nogit)"
+  app_version="${git_branch}@${git_sha}"
+else
+  app_version="local@nogit"
+fi
+
+rm -f "$zip_path"
+(cd "$stage_dir" && zip -qr "$zip_path" .)
+zip_size="$(ls -lh "$zip_path" | awk '{print $5}')"
+
+handler_name="lambda_handler.SubjectTutor::AwsHandler.process"
+
+if [[ "$dry_run" == true ]]; then
+  echo
+  echo "=== Dry-Run Deployment Summary ==="
+  echo "Environment:    $env_name"
+  echo "Function name:  $function_name"
+  echo "Region:         $region"
+  echo "Handler:        $handler_name"
+  echo "APP_VERSION:    $app_version"
+  echo "BUNDLE_WITHOUT: development:test"
+  echo "Archive path:   $zip_path ($zip_size)"
+  echo "Top-level contents:"
+  ls -1 "$stage_dir" | sed 's/^/  - /'
+  exit 0
+fi
+
+echo "Uploading package ($zip_size) to Lambda function $function_name..."
+aws "${aws_args[@]}" lambda update-function-code \
+  --function-name "$function_name" \
+  --zip-file "fileb://$zip_path" >/dev/null
+
+echo "Waiting for code update to complete..."
+aws "${aws_args[@]}" lambda wait function-updated \
+  --function-name "$function_name"
+
+existing_env_json="$(aws "${aws_args[@]}" lambda get-function-configuration \
+  --function-name "$function_name" \
+  --query 'Environment.Variables' \
+  --output json)"
+
+ruby -rjson -e '
+  existing = JSON.parse(ARGV[0]) || {}
+  existing["APP_VERSION"] = ARGV[1]
+  existing["BUNDLE_WITHOUT"] = "development:test"
+  File.write(ARGV[2], JSON.generate({ "Variables" => existing }))
+' "$existing_env_json" "$app_version" "$work_dir/env.json"
+
+echo "Updating Lambda handler and environment configuration..."
+aws "${aws_args[@]}" lambda update-function-configuration \
+  --function-name "$function_name" \
+  --handler "$handler_name" \
+  --environment "file://$work_dir/env.json" >/dev/null
+
+echo "Waiting for configuration update to complete..."
+aws "${aws_args[@]}" lambda wait function-updated \
+  --function-name "$function_name"
+
+echo "Deployed $app_version to $function_name ($region)."

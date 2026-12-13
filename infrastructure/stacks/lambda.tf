@@ -17,7 +17,7 @@ resource "aws_lambda_function" "app" {
   function_name = local.name_prefix
   role          = aws_iam_role.lambda.arn
   handler       = "lambda_handler.Placeholder.process"
-  runtime       = "ruby3.3"
+  runtime       = "ruby3.4"
   description   = "Subject Tutor (${var.environment})"
 
   filename         = data.archive_file.placeholder.output_path
@@ -30,15 +30,21 @@ resource "aws_lambda_function" "app" {
   environment {
     variables = {
       PUBLIC_URL                = local.public_url
+      APP_TABLE                 = aws_dynamodb_table.app.name
+      MATERIALS_BUCKET          = aws_s3_bucket.materials.bucket
+      BYOK_KMS_KEY_ID           = aws_kms_alias.byok.name
       OAUTH_CLIENT_ID_PARAM     = aws_ssm_parameter.oauth_client_id.name
       OAUTH_CLIENT_SECRET_PARAM = aws_ssm_parameter.oauth_client_secret.name
       SESSION_SECRET_PARAM      = aws_ssm_parameter.session_secret.name
+      GEMINI_API_KEY_PARAM      = aws_ssm_parameter.gemini_api_key.name
+      EMAIL_HMAC_SECRET_PARAM   = aws_ssm_parameter.email_hmac_secret.name
       OAUTH_AUTHORIZE_URL       = var.oauth_authorize_url
       OAUTH_TOKEN_URL           = var.oauth_token_url
       OAUTH_USERINFO_URL        = var.oauth_userinfo_url
       OAUTH_SCOPES              = var.oauth_scopes
+      JOBS_RUNNER               = "lambda_self"
       RACK_ENV                  = "production"
-      BUNDLE_WITHOUT            = "development"
+      BUNDLE_WITHOUT            = "development:test"
       APP_VERSION               = "oauth-probe"
     }
   }
@@ -52,6 +58,8 @@ resource "aws_lambda_function" "app" {
       s3_bucket,
       s3_key,
       image_uri,
+      handler,
+      environment[0].variables["APP_VERSION"],
     ]
   }
 }

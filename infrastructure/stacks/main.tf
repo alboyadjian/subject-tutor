@@ -27,11 +27,15 @@ locals {
   oauth_client_id_param     = "/${var.project}/${var.environment}/oauth-client-id"
   oauth_client_secret_param = "/${var.project}/${var.environment}/oauth-client-secret"
   session_secret_param      = "/${var.project}/${var.environment}/session-secret"
+  gemini_api_key_param      = "/${var.project}/${var.environment}/gemini-api-key"
+  email_hmac_secret_param   = "/${var.project}/${var.environment}/email-hmac-secret"
 
   ssm_parameter_arns = [
     "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.oauth_client_id_param}",
     "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.oauth_client_secret_param}",
     "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.session_secret_param}",
+    "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.gemini_api_key_param}",
+    "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.email_hmac_secret_param}",
   ]
 }
 

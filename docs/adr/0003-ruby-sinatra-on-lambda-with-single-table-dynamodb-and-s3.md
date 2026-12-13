@@ -16,11 +16,11 @@ At the same time, we want an effortless path to move the web app to an always-on
 
 ## Decision
 
-We will build Subject Tutor as a server-rendered **Ruby 3.3 + Sinatra 4 + ERB** application deployed as an `arm64` `.zip` package on **AWS Lambda** behind **API Gateway HTTP API (v2)**, storing structured state in a single `PAY_PER_REQUEST` **DynamoDB** table and large files in a private **S3** bucket. Background ingestion will dispatch through a `SubjectTutor::Jobs::Runner` adapter so the Rack app stays portable to ECS Fargate.
+We will build Subject Tutor as a server-rendered **Ruby 3.4 + Sinatra 4 + ERB** application deployed as an `arm64` `.zip` package on **AWS Lambda** (`ruby3.4` runtime on Amazon Linux 2023) behind **API Gateway HTTP API (v2)**, storing structured state in a single `PAY_PER_REQUEST` **DynamoDB** table and large files in a private **S3** bucket. Background ingestion will dispatch through a `SubjectTutor::Jobs::Runner` adapter so the Rack app stays portable to ECS Fargate.
 
 Prerequisites:
 - Terragrunt/Terraform stack in `infrastructure/stacks/` provisioning the HTTP API, Lambda shell (`lifecycle.ignore_changes` on code attributes), DynamoDB table, private S3 bucket, KMS key, and SSM parameters
-- Docker locally to build `linux/arm64` Ruby gems inside `public.ecr.aws/sam/build-ruby3.3:latest` during `bin/deploy`
+- Docker locally to build `linux/arm64` Ruby gems inside `public.ecr.aws/sam/build-ruby3.4:latest` during `bin/deploy`
 
 1. Sinatra owns the study-loop state machine, DynamoDB persistence, and LLM calls, rendering ERB Turn Cards with `kramdown` GFM Markdown and browser KaTeX math. Progressive-enhancement `fetch` handlers submit individual study turns, poll ingestion status, and post write-only **Feedback reports** (`POST /feedback`).
 2. Structured entities (`META`, `EMAIL_HMAC#`, `STUDENT#`, `MODULE#`, and `FEEDBACK#`) share one `PAY_PER_REQUEST` DynamoDB table with `PK`/`SK`, two global secondary indexes (`GSI1` and `GSI2`), point-in-time recovery, server-side encryption, and `ttl` expiry on usage counters.
