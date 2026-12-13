@@ -3,22 +3,28 @@
 require 'erb'
 require 'json'
 require 'rack/session/cookie'
+require 'securerandom'
 require 'sinatra/base'
 
+require_relative 'lib/auth_helpers'
 require_relative 'lib/config'
 require_relative 'lib/markdown'
+require_relative 'lib/oauth'
 require_relative 'models/privacy_contract'
 require_relative 'models/schema'
 require_relative 'models/store'
+require_relative 'services/dev_students'
 require_relative 'services/secrets'
 
 class App < Sinatra::Base
   configure do
+    set :oauth_client, nil
     set :public_folder, File.join(__dir__, 'public')
     set :raise_errors, false
     set :root, __dir__
     set :show_exceptions, false
     set :static, true
+    set :store, nil
     set :views, File.join(__dir__, 'views')
   end
 
@@ -28,38 +34,87 @@ class App < Sinatra::Base
       key: 'subject_tutor.session',
       same_site: :lax,
       secret: Config.session_secret,
-      secure: Config.production?
+      secure: !Config.local_mode? && !Config.test?
 
-  helpers do
-    def escape_html(text)
-      ERB::Util.html_escape(text.to_s)
-    end
+  helpers AuthHelpers
 
-    def render_markdown(text)
-      Markdown.render(text)
+  before do
+    if %w[POST PUT PATCH DELETE].include?(request.request_method) && !valid_csrf_token?
+      halt 403, erb(:access_denied, layout: :layout, locals: { reason: 'Invalid CSRF token.' })
     end
+  end
 
-    def current_display_name
-      session['display_name']
-    end
-
-    def local_mode?
-      Config.local_mode?
-    end
+  before '/dev/*' do
+    DevStudents.assert_local_bypass_safe!
+  rescue DevStudents::UnsafeBypassError
+    halt 403, erb(:access_denied, layout: :layout, locals: { reason: 'Dev login is disabled.' })
   end
 
   get '/health' do
     content_type :json
-    JSON.generate(
-      local: Config.local_mode?,
-      ok: true,
-      version: Config.app_version
-    )
+    JSON.generate(local: Config.local_mode?, ok: true, version: Config.app_version)
   end
 
   get '/privacy' do
     @page_title = 'Privacy Policy — Subject Tutor'
     erb :privacy, layout: :layout
+  end
+
+  get '/login' do
+    redirect '/dev/login' if Config.local_mode? && !Config.oauth_configured?
+    @page_title = 'Sign In — Subject Tutor'
+    erb :login, layout: :layout
+  end
+
+  get '/auth/google' do
+    state = SecureRandom.hex(24)
+    session['oauth_state'] = state
+    redirect oauth_client.authorize_url(state:)
+  end
+
+  get '/api/oauth/callback' do
+    return halt 400, erb(:access_denied, layout: :layout) if params['error']
+    return halt 400, erb(:access_denied, layout: :layout) unless valid_oauth_state?
+
+    identity = oauth_client.authenticate!(code: params['code'])
+    return halt 403, erb(:access_denied, layout: :layout) unless allowlist_permits?(identity)
+
+    provisioned = provision_student(identity)
+    sign_in_session!(
+      account_id: provisioned['account_id'],
+      display_name: identity[:display_name],
+      student_tag: provisioned['student_tag']
+    )
+    redirect '/'
+  end
+
+  get '/logout' do
+    session.clear
+    redirect '/login'
+  end
+
+  post '/logout' do
+    session.clear
+    redirect '/login'
+  end
+
+  get '/dev/login' do
+    @page_title = 'Local Dev Sign In — Subject Tutor'
+    @students = DevStudents.all
+    erb :dev_login, layout: :layout
+  end
+
+  post '/dev/login' do
+    student = DevStudents.find(params['student_id'])
+    halt 400, 'Unknown dev student' unless student
+
+    provisioned = provision_student(student)
+    sign_in_session!(
+      account_id: provisioned['account_id'],
+      display_name: student[:display_name],
+      student_tag: provisioned['student_tag']
+    )
+    redirect '/'
   end
 
   get '/' do

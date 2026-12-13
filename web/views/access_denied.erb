@@ -1,0 +1,15 @@
+<section class="card">
+  <h1>Sign in could not be completed</h1>
+  <p>
+    <% default_reason = 'Your Google account is not on the invite list yet, ' \
+                        'or the sign-in check expired.' %>
+    <%= escape_html(defined?(reason) && reason ? reason : default_reason) %>
+  </p>
+  <p>
+    Ask your teacher or parent to check your school account, or try signing in
+    again.
+  </p>
+  <p>
+    <a class="btn" href="/login">Back to Sign In</a>
+  </p>
+</section>

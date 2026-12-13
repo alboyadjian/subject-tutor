@@ -3,6 +3,10 @@
 require 'uri'
 
 module Config
+  LOCAL_FALLBACK_EMAIL_HMAC_SECRET = (
+    'local-dev-only-email-hmac-secret-not-for-production-' * 2
+  ).freeze
+
   LOCAL_FALLBACK_SESSION_SECRET = (
     'local-dev-only-session-secret-not-for-production-' * 2
   ).freeze
@@ -30,7 +34,6 @@ module Config
     def byok_kms_key_id = read_env('BYOK_KMS_KEY_ID') || 'alias/subject-tutor-dev-byok'
     def public_url = (read_env('PUBLIC_URL') || 'http://127.0.0.1:9292').chomp('/')
     def jobs_runner = read_env('JOBS_RUNNER') || (local_mode? ? 'inline' : 'lambda_self')
-    def email_hmac_secret = read_env('EMAIL_HMAC_SECRET')
     def oauth_client_id = read_env('OAUTH_CLIENT_ID')
     def oauth_client_secret = read_env('OAUTH_CLIENT_SECRET')
     def oauth_authorize_url = read_env('OAUTH_AUTHORIZE_URL') || 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -39,6 +42,15 @@ module Config
     def oauth_scopes = read_env('OAUTH_SCOPES') || 'openid email profile'
     def gemini_api_key = read_env('GEMINI_API_KEY')
     def ssm_param_map = SSM_PARAM_MAP
+    def oauth_callback_url = "#{public_url}/api/oauth/callback"
+
+    def oauth_configured?
+      configured_secret?(oauth_client_id) && configured_secret?(oauth_client_secret)
+    end
+
+    def email_hmac_secret
+      read_secret('EMAIL_HMAC_SECRET', LOCAL_FALLBACK_EMAIL_HMAC_SECRET)
+    end
 
     def local_endpoint?(endpoint_url)
       return false if endpoint_url.nil? || endpoint_url.to_s.strip.empty?
@@ -57,11 +69,19 @@ module Config
     end
 
     def session_secret
-      secret = read_env('SESSION_SECRET')
-      return secret if secret && secret != 'REPLACE_ME'
-      return LOCAL_FALLBACK_SESSION_SECRET if local_mode? || test?
+      read_secret('SESSION_SECRET', LOCAL_FALLBACK_SESSION_SECRET)
+    end
 
-      raise 'SESSION_SECRET is missing or set to REPLACE_ME outside local/test mode'
+    private def read_secret(env_key, local_fallback)
+      secret = read_env(env_key)
+      return secret if configured_secret?(secret)
+      return local_fallback if local_mode? || test?
+
+      raise "#{env_key} is missing or set to REPLACE_ME outside local/test mode"
+    end
+
+    private def configured_secret?(candidate)
+      !candidate.nil? && candidate != 'REPLACE_ME'
     end
 
     def aws_client_options(endpoint: nil, force_path_style: false)

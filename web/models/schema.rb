@@ -34,6 +34,7 @@ module Schema
     def mastery_sk(concept_id) = "MASTERY##{concept_id}"
     def feedback_pk(feedback_id) = "FEEDBACK##{feedback_id}"
     def feedback_status_gsi1pk(status_name) = "FEEDBACK_STATUS##{status_name}"
+    def s3_student_prefix(account_id) = "students/#{account_id}/"
 
     def assert_no_pii!(payload, path: '$')
       PiiGuard.check_payload!(payload, path:)

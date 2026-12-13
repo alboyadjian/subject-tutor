@@ -1,5 +1,11 @@
 <section class="card">
   <h1>Welcome to Subject Tutor</h1>
+  <% if signed_in? %>
+    <p>
+      Signed in as <strong><%= escape_html(current_display_name) %></strong>
+      (tag <code><%= escape_html(current_student_tag) %></code>).
+    </p>
+  <% end %>
   <p>
     Subject Tutor helps you learn your class <strong>Materials</strong> step by
     step:
@@ -18,6 +24,11 @@
       Explain the main ideas in your own words.
     </li>
   </ol>
+  <% unless signed_in? %>
+    <p>
+      <a class="btn" href="/login">Sign in to get started</a>
+    </p>
+  <% end %>
   <p class="muted">
     Curious how your information is protected? Read our
     <a href="/privacy">plain-English Privacy Policy</a>.

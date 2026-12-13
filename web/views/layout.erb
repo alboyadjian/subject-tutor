@@ -24,8 +24,20 @@
     <div class="header-inner">
       <a class="brand" href="/">Subject Tutor</a>
       <nav class="header-nav" aria-label="Primary">
-        <% if current_display_name %>
-          <span class="greeting">Hi, <%= escape_html(current_display_name) %></span>
+        <% if signed_in? %>
+          <span class="greeting">
+            Hi, <%= escape_html(current_display_name) %>
+            (<code><%= escape_html(current_student_tag) %></code>)
+          </span>
+          <form method="post" action="/logout" class="inline-form">
+            <input
+              type="hidden"
+              name="_csrf"
+              value="<%= escape_html(csrf_token) %>">
+            <button type="submit" class="link-btn">Sign out</button>
+          </form>
+        <% else %>
+          <a href="/login">Sign in</a>
         <% end %>
         <a href="/privacy">Privacy Policy</a>
       </nav>

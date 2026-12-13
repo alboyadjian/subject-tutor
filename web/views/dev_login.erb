@@ -1,0 +1,20 @@
+<section class="card">
+  <h1>Local Dev Sign In</h1>
+  <p class="muted">
+    LocalStack development mode only. Pick a test student to exercise zero-PII
+    session cookies and disambiguated initials tags (<code>SA</code>,
+    <code>SA2</code>, <code>SB</code>).
+  </p>
+  <form method="post" action="/dev/login" class="dev-login-form">
+    <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+    <% @students.each do |student| %>
+      <button
+        type="submit"
+        name="student_id"
+        value="<%= escape_html(student[:id]) %>"
+        class="btn">
+        Sign in as <%= escape_html(student[:display_name]) %>
+      </button>
+    <% end %>
+  </form>
+</section>

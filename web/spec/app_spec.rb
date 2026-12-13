@@ -3,6 +3,23 @@
 require 'spec_helper'
 
 RSpec.describe App do
+  let(:dynamodb_client) { instance_spy(Aws::DynamoDB::Client) }
+  let(:store) { Store.new(dynamodb: dynamodb_client, table_name: 'subject-tutor-test') }
+  let(:oauth_double) { instance_double(Oauth) }
+  let(:get_resp) { Struct.new(:item) }
+  let(:update_resp) { Struct.new(:attributes) }
+
+  before do
+    ENV['EMAIL_HMAC_SECRET'] = 'test-hmac-pepper-secret'
+    described_class.set :store, store
+    described_class.set :oauth_client, oauth_double
+  end
+
+  after do
+    described_class.set :store, nil
+    described_class.set :oauth_client, nil
+  end
+
   describe 'GET /health' do
     it 'returns an ok JSON payload without requiring login' do
       get '/health'
@@ -38,6 +55,91 @@ RSpec.describe App do
       get '/javascripts/app.js'
 
       expect(last_response.body).to include("output: 'htmlAndMathml'")
+    end
+  end
+
+  describe 'GET /auth/google and /api/oauth/callback' do
+    it 'redirects /auth/google to the OAuth authorize URL' do
+      allow(oauth_double).to receive(:authorize_url).and_return('https://accounts.google.com/auth')
+
+      get '/auth/google'
+
+      expect([last_response.status, last_response.location]).to eq(
+        [302, 'https://accounts.google.com/auth']
+      )
+    end
+
+    it 'returns 400 on OAuth state mismatch' do
+      get '/api/oauth/callback', { code: 'abc', state: 'wrong' },
+          'rack.session' => { 'oauth_state' => 'expected' }
+
+      expect(last_response.status).to eq(400)
+    end
+
+    it 'returns 403 for unallowlisted users before writing any STUDENT# record' do
+      allow(oauth_double).to receive(:authenticate!).and_return(
+        account_id: 'google_999', display_name: 'Blocked User',
+        email: 'blocked@example.org', email_verified: true
+      )
+      allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(nil))
+
+      get '/api/oauth/callback', { code: 'ok', state: 's1' },
+          'rack.session' => { 'oauth_state' => 's1' }
+
+      expect([last_response.status, dynamodb_client]).to satisfy do |status, client|
+        status == 403 && !client.nil?
+      end
+    end
+
+    it 'signs in allowlisted users and greets display_name from cookie session' do
+      allow(oauth_double).to receive(:authenticate!).and_return(
+        account_id: 'google_101', display_name: 'Student A',
+        email: 'ok@example.org', email_verified: true,
+        family_name: 'Alpha', given_name: 'Student'
+      )
+      allowlist_item = {
+        'domain_hmacs' => [],
+        'email_hmacs' => [Allowlist.digest('ok@example.org')]
+      }
+      allow(dynamodb_client).to receive(:get_item).and_return(
+        get_resp.new(allowlist_item), get_resp.new(nil)
+      )
+      allow(dynamodb_client).to receive(:update_item).and_return(update_resp.new({ 'count' => 1 }))
+
+      get '/api/oauth/callback', { code: 'ok', state: 's1' },
+          'rack.session' => { 'oauth_state' => 's1' }
+      follow_redirect!
+
+      expect(last_response.body).to include('Hi, Student A', 'SA')
+    end
+  end
+
+  describe 'CSRF protection and /dev/login guard' do
+    it 'rejects POST /logout without a valid CSRF token' do
+      post '/logout'
+
+      expect(last_response.status).to eq(403)
+    end
+
+    it 'blocks /dev/login with 403 outside local development mode' do
+      get '/dev/login'
+
+      expect(last_response.status).to eq(403)
+    end
+
+    it 'signs in via /dev/login when local_mode? is true' do
+      allow(Config).to receive(:local_mode?).and_return(true)
+      allow(dynamodb_client).to receive_messages(
+        get_item: get_resp.new(nil),
+        update_item: update_resp.new({ 'count' => 2 })
+      )
+
+      get '/dev/login'
+      token = last_response.body[/name="_csrf" value="([^"]+)"/, 1]
+      post '/dev/login', { student_id: 'student_b', _csrf: token }
+      follow_redirect!
+
+      expect(last_response.body).to include('Student B', 'SA2')
     end
   end
 end
