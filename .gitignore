@@ -1,2 +1,3 @@
 localdocs/
+*.local.*
 .DS_Store
