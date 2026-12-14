@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative '../app_logger'
 require_relative '../llm/resolver'
 require_relative '../../models/concept_map'
 require_relative '../../models/learning_module'
@@ -20,15 +21,25 @@ module Ingestion
     end
 
     def run!(account_id:, module_id:)
+      AppLogger.info('ingestion_started', module_id:)
+      bundles, synthesized = execute_ingestion(account_id, module_id)
+      AppLogger.info('ingestion_completed', material_count: bundles.size, module_id:,
+                                            node_count: Array(synthesized['nodes']).size)
+    rescue StandardError => e
+      AppLogger.error('ingestion_failed', error_class: e.class.name, error_message: e.message,
+                                          module_id:)
+      LearningModule.new(store: @store).update_stage!(module_id, 'ingest_failed',
+                                                      error_message: e.message)
+      raise
+    end
+
+    private def execute_ingestion(account_id, module_id)
       mod = LearningModule.new(store: @store).find_owned!(module_id, account_id:)
       provider = resolve_provider(account_id)
       bundles = Material.new(store: @store).list(module_id).map { |m| ingest_one(mod, m, provider) }
       synthesized = synthesize_map(mod, bundles, provider)
       finalize_module!(mod, bundles, synthesized)
-    rescue StandardError => e
-      LearningModule.new(store: @store).update_stage!(module_id, 'ingest_failed',
-                                                      error_message: e.message)
-      raise
+      [bundles, synthesized]
     end
 
     private def resolve_provider(account_id)

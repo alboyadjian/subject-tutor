@@ -94,4 +94,22 @@ RSpec.describe Ingestion::Pipeline do
       !has_cc && !s3c.nil?
     end
   end
+
+  it 'defines items on every array property in Gemini-compatible JSON schemas' do
+    require_relative '../../../lib/study/diagnostic_prompts'
+    missing = []
+    scan = lambda do |node, path|
+      return unless node.is_a?(Hash)
+
+      missing << path if node['type'] == 'array' && !node['items'].is_a?(Hash)
+      scan.call(node['items'], "#{path}[]") if node['items']
+      (node['properties'] || {}).each { |k, v| scan.call(v, "#{path}.#{k}") }
+    end
+
+    scan.call(Ingestion::ConceptMapSynthesizer::SCHEMA, 'ConceptMap')
+    scan.call(Study::DiagnosticPrompts::QUESTION_SCHEMA, 'DiagnosticQuestion')
+    scan.call(Study::DiagnosticPrompts::EVAL_SCHEMA, 'DiagnosticEval')
+
+    expect(missing).to eq([])
+  end
 end

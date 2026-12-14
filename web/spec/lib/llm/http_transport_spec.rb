@@ -46,4 +46,17 @@ RSpec.describe LLM::HttpTransport do
     expect { transport.post_json(url: 'https://api.example.com/v1', headers: {}, body: {}) }
       .to raise_error(LLM::RequestError, /Net::ReadTimeout/)
   end
+
+  it 'includes sanitized provider error detail on 400 responses without leaking API keys' do
+    error_json = '{"error":{"message":"Invalid schema for key AIzaSySecretKey123456"}}'
+    allow(http_double).to receive(:request).and_return(resp_struct.new('400', error_json))
+
+    expect do
+      transport.post_json(url: 'https://api.example.com/v1', headers: { 'x-goog-api-key' => 'k' },
+                          body: {})
+    end.to raise_error(
+      LLM::RequestError,
+      'Provider request failed (HTTP 400): Invalid schema for key [REDACTED]'
+    )
+  end
 end

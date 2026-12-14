@@ -30,7 +30,8 @@ module LLM
       )
     end
 
-    private def call_api(system:, messages:, attachments:, gen_config:, timeout: 24)
+    private def call_api(system:, messages:, attachments:, gen_config:,
+                         timeout: HttpTransport::DEFAULT_TIMEOUT)
       body = { contents: format_contents(messages, attachments), generationConfig: gen_config }
       body[:systemInstruction] = { parts: [{ text: system.to_s }] } unless system.to_s.empty?
       transport.post_json(

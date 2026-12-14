@@ -31,7 +31,8 @@ module LLM
       )
     end
 
-    private def call_api(system:, messages:, attachments:, max_tokens:, timeout: 24)
+    private def call_api(system:, messages:, attachments:, max_tokens:,
+                         timeout: HttpTransport::DEFAULT_TIMEOUT)
       body = { max_tokens:, messages: format_messages(messages, attachments), model: }
       body[:system] = system.to_s unless system.to_s.empty?
       headers = { 'anthropic-version' => ANTHROPIC_VERSION, 'x-api-key' => api_key }

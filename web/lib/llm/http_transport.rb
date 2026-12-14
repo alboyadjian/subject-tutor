@@ -3,11 +3,12 @@
 require 'json'
 require 'net/http'
 require 'uri'
+require_relative '../app_logger'
 require_relative 'errors'
 
 module LLM
   class HttpTransport
-    DEFAULT_TIMEOUT = 24
+    DEFAULT_TIMEOUT = 60
     HANDSHAKE_TIMEOUT = 5
     NETWORK_ERRORS = [
       Errno::ECONNREFUSED, Errno::ECONNRESET, Net::OpenTimeout,
@@ -17,8 +18,9 @@ module LLM
     def post_json(url:, headers:, body:, timeout: DEFAULT_TIMEOUT)
       uri = URI.parse(url)
       response = perform_request(uri, headers, JSON.generate(body), timeout)
-      handle_response(response)
+      handle_response(response, uri)
     rescue *NETWORK_ERRORS => e
+      AppLogger.error('llm_network_error', error_class: e.class.name, host: uri&.host.to_s)
       raise RequestError, "LLM network error: #{e.class}"
     end
 
@@ -39,16 +41,37 @@ module LLM
       http
     end
 
-    private def handle_response(response)
+    private def handle_response(response, uri)
       code = response.code.to_i
       return parse_body(response.body) if code.between?(200, 299)
 
+      detail = extract_error_detail(response.body)
+      log_http_error(uri, code, detail)
+      raise_http_error(code, detail)
+    end
+
+    private def raise_http_error(code, detail)
       if [401, 403].include?(code)
         raise AuthenticationError, "Provider rejected credentials (HTTP #{code})"
       end
       raise RateLimitError, 'Provider rate limit reached (HTTP 429)' if code == 429
 
-      raise RequestError, "Provider request failed (HTTP #{code})"
+      suffix = detail.empty? ? '' : ": #{detail}"
+      raise RequestError, "Provider request failed (HTTP #{code})#{suffix}"
+    end
+
+    private def log_http_error(uri, code, detail)
+      AppLogger.error(
+        'llm_http_error', detail:, host: uri.host.to_s, path: uri.path.to_s, status: code
+      )
+    end
+
+    private def extract_error_detail(raw_body)
+      parsed = JSON.parse(raw_body.to_s)
+      msg = parsed.dig('error', 'message') || parsed['message'] || ''
+      AppLogger.redact(msg.to_s.gsub(/\s+/, ' ').strip)[0, 300]
+    rescue JSON::ParserError
+      ''
     end
 
     private def parse_body(raw_body)

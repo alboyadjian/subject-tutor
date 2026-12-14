@@ -4,13 +4,58 @@ require_relative '../maths/verifier'
 
 module Ingestion
   class ConceptMapSynthesizer
+    NODE_SCHEMA = {
+      'properties' => {
+        'concept_id' => { 'type' => 'string' },
+        'grading_rubric' => { 'type' => 'string' },
+        'kind' => { 'enum' => %w[concept skill procedure], 'type' => 'string' },
+        'reference_answer' => { 'type' => 'string' },
+        'source_notes' => { 'items' => { 'type' => 'string' }, 'type' => 'array' },
+        'summary' => { 'type' => 'string' },
+        'tier' => { 'enum' => %w[core enrichment], 'type' => 'string' },
+        'title' => { 'type' => 'string' }
+      },
+      'required' => %w[concept_id title summary kind tier],
+      'type' => 'object'
+    }.freeze
+
+    EDGE_SCHEMA = {
+      'properties' => {
+        'from' => { 'type' => 'string' },
+        'relation' => { 'enum' => %w[prerequisite causal], 'type' => 'string' },
+        'to' => { 'type' => 'string' }
+      },
+      'required' => %w[from to relation],
+      'type' => 'object'
+    }.freeze
+
+    MATERIAL_ROLE_SCHEMA = {
+      'properties' => {
+        'material_id' => { 'type' => 'string' },
+        'role' => { 'enum' => %w[study_guide slide_deck worksheet notes], 'type' => 'string' }
+      },
+      'required' => %w[material_id role],
+      'type' => 'object'
+    }.freeze
+
+    PROBLEM_SCHEMA = {
+      'properties' => {
+        'concept_id' => { 'type' => 'string' },
+        'expression' => { 'type' => 'string' },
+        'problem_id' => { 'type' => 'string' },
+        'prompt' => { 'type' => 'string' }
+      },
+      'required' => %w[problem_id concept_id prompt],
+      'type' => 'object'
+    }.freeze
+
     SCHEMA = {
       'properties' => {
-        'edges' => { 'type' => 'array' },
-        'material_roles' => { 'type' => 'array' },
-        'nodes' => { 'type' => 'array' },
-        'source_notes' => { 'type' => 'array' },
-        'worksheet_problems' => { 'type' => 'array' }
+        'edges' => { 'items' => EDGE_SCHEMA, 'type' => 'array' },
+        'material_roles' => { 'items' => MATERIAL_ROLE_SCHEMA, 'type' => 'array' },
+        'nodes' => { 'items' => NODE_SCHEMA, 'type' => 'array' },
+        'source_notes' => { 'items' => { 'type' => 'string' }, 'type' => 'array' },
+        'worksheet_problems' => { 'items' => PROBLEM_SCHEMA, 'type' => 'array' }
       },
       'required' => %w[nodes edges source_notes worksheet_problems],
       'type' => 'object'
@@ -24,7 +69,8 @@ module Ingestion
       response = @llm_provider.complete_json(
         system: system_prompt(domain),
         messages: [{ role: 'user', content: "Module: #{title}\n\n#{materials_summary}" }],
-        schema: SCHEMA
+        schema: SCHEMA,
+        max_tokens: 8192
       )
       problems = Array(response.data['worksheet_problems']).map { |prob| verify_problem(prob) }
       response.data.merge('worksheet_problems' => problems)

@@ -4,7 +4,7 @@ module Study
   module DiagnosticPrompts
     QUESTION_SCHEMA = {
       'properties' => {
-        'asset_keys' => { 'type' => 'array' },
+        'asset_keys' => { 'items' => { 'type' => 'string' }, 'type' => 'array' },
         'problem_expression' => { 'type' => 'string' },
         'prompt_markdown' => { 'type' => 'string' },
         'require_mixed' => { 'type' => 'boolean' },
@@ -16,7 +16,7 @@ module Study
 
     EVAL_SCHEMA = {
       'properties' => {
-        'demonstrated_concept_ids' => { 'type' => 'array' },
+        'demonstrated_concept_ids' => { 'items' => { 'type' => 'string' }, 'type' => 'array' },
         'handout_discrepancy_credited' => { 'type' => 'boolean' },
         'misconception_type' => { 'type' => 'string' },
         'rubric_rating' => { 'type' => 'number' },
