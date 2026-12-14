@@ -1,4 +1,5 @@
 export const CONSENT_STORAGE_KEY = 'st_feedback_include_context';
+export const HIGHLIGHT_CLASS = 'feedback-context-highlight';
 export const MAX_CONTEXT_BYTES = 32 * 1024;
 export const MAX_MESSAGE_LENGTH = 2000;
 export const TRUNCATED_SUFFIX = ' [truncated]';
@@ -180,6 +181,56 @@ function extractElementText(element, ownerDoc) {
 }
 
 /**
+ * Returns non-redacted elements on the page with a `.feedback-item-<key>` class.
+ * @param {?Document} rootDocument Document to scan.
+ * @return {Array<Element>} Capturable screen elements in document order.
+ */
+export function findCapturableElements(rootDocument) {
+  if (!rootDocument || typeof rootDocument.querySelectorAll !== 'function') {
+    return [];
+  }
+
+  const taggedElements = Array.from(rootDocument.querySelectorAll('[class*="feedback-item-"]'));
+  return taggedElements.filter((element) => {
+    if (isRedactedElement(element)) {
+      return false;
+    }
+
+    return Array.from(element.classList || []).some((className) => {
+      return FEEDBACK_ITEM_PATTERN.test(className);
+    });
+  });
+}
+
+/**
+ * Adds or removes the live highlight class on capturable `.feedback-item-*` elements.
+ * @param {?Document} rootDocument Document to update.
+ * @param {boolean} active Whether highlights should be shown.
+ * @return {void}
+ */
+export function setScreenContextHighlight(rootDocument, active) {
+  if (!rootDocument || typeof rootDocument.querySelectorAll !== 'function') {
+    return;
+  }
+
+  if (!active) {
+    const highlighted = Array.from(rootDocument.querySelectorAll(`.${HIGHLIGHT_CLASS}`));
+    highlighted.forEach((element) => {
+      if (element.classList && typeof element.classList.remove === 'function') {
+        element.classList.remove(HIGHLIGHT_CLASS);
+      }
+    });
+    return;
+  }
+
+  findCapturableElements(rootDocument).forEach((element) => {
+    if (element.classList && typeof element.classList.add === 'function') {
+      element.classList.add(HIGHLIGHT_CLASS);
+    }
+  });
+}
+
+/**
  * Collects all `.feedback-item-<key>` elements from the document.
  * Single elements serialize as a string; multiple elements as an ordered array.
  * @param {Document} rootDocument Document to scan.
@@ -187,26 +238,13 @@ function extractElementText(element, ownerDoc) {
  */
 export function collectScreenItems(rootDocument) {
   const items = {};
-  if (!rootDocument || typeof rootDocument.querySelectorAll !== 'function') {
-    return items;
-  }
-
-  const taggedElements = Array.from(rootDocument.querySelectorAll('[class*="feedback-item-"]'));
-  taggedElements.forEach((element) => {
-    if (isRedactedElement(element)) {
-      return;
-    }
-
+  findCapturableElements(rootDocument).forEach((element) => {
     const keys = Array.from(element.classList || [])
       .map((className) => {
         const match = className.match(FEEDBACK_ITEM_PATTERN);
         return match ? match[1] : null;
       })
       .filter(Boolean);
-
-    if (keys.length === 0) {
-      return;
-    }
 
     const text = extractElementText(element, rootDocument);
     keys.forEach((key) => {
@@ -424,11 +462,29 @@ export function initFeedbackForm(form, options = {}) {
     (typeof window !== 'undefined' ? window : null);
 
   const textarea = form.querySelector('#feedback-message');
+  const consentGroup = form.querySelector('#feedback-consent-group');
   const checkbox = form.querySelector('#feedback-include-context');
+  const infoButton = form.querySelector('#feedback-context-info-btn');
+  const explainer = form.querySelector('#feedback-context-explainer');
   const csrfInput = form.querySelector('input[name="_csrf"]');
   const honeypotInput = form.querySelector('input[name="website"]');
   const submitButton = form.querySelector('button[type="submit"]');
   const statusEl = form.querySelector('#feedback-status');
+
+  const hasCapturableItems = () => findCapturableElements(rootDocument).length > 0;
+  const setExplainerOpen = (open) => {
+    if (explainer) {
+      explainer.hidden = !open;
+    }
+    if (infoButton && typeof infoButton.setAttribute === 'function') {
+      infoButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    setScreenContextHighlight(rootDocument, open);
+  };
+
+  if (consentGroup) {
+    consentGroup.hidden = !hasCapturableItems();
+  }
 
   if (checkbox) {
     checkbox.checked = readConsentPreference(storage);
@@ -437,8 +493,23 @@ export function initFeedbackForm(form, options = {}) {
     });
   }
 
+  if (infoButton && explainer) {
+    infoButton.addEventListener('click', () => {
+      setExplainerOpen(Boolean(explainer.hidden));
+    });
+  }
+
+  if (rootDocument && typeof rootDocument.addEventListener === 'function') {
+    rootDocument.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && explainer && !explainer.hidden) {
+        setExplainerOpen(false);
+      }
+    });
+  }
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    setExplainerOpen(false);
     const rawMessage = textarea ? textarea.value : '';
     const trimmed = String(rawMessage || '').trim();
 
@@ -460,7 +531,7 @@ export function initFeedbackForm(form, options = {}) {
       return;
     }
 
-    const includeContext = checkbox ? Boolean(checkbox.checked) : true;
+    const includeContext = hasCapturableItems() && (checkbox ? Boolean(checkbox.checked) : true);
     const csrfToken = csrfInput ? String(csrfInput.value || '') : '';
     const appVersion = form.dataset && form.dataset.appVersion ? form.dataset.appVersion : 'dev';
 

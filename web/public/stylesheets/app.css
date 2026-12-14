@@ -287,7 +287,8 @@ th {
 }
 
 .settings-form input,
-.settings-form select {
+.settings-form select,
+.settings-form textarea {
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -555,4 +556,67 @@ th {
 
 .tutor-reply h2 {
   margin-top: 0;
+}
+
+.feedback-consent-group[hidden],
+.feedback-context-explainer[hidden] {
+  display: none;
+}
+
+.feedback-consent-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.feedback-consent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.feedback-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.feedback-info-btn:hover,
+.feedback-info-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.feedback-context-explainer {
+  background: var(--accent-soft);
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.feedback-context-highlight,
+.settings-form .feedback-context-highlight,
+.turn-response-form .feedback-context-highlight {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  background-color: rgba(37, 99, 235, 0.06);
+  border-radius: 6px;
+  transition: outline-color 0.15s ease, background-color 0.15s ease;
 }

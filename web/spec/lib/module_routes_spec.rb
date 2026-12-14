@@ -77,4 +77,47 @@ RSpec.describe ModuleRoutes do
 
     expect(last_response.status).to eq(409)
   end
+
+  it 'tags dashboard subject fields for feedback without tagging the static heading' do
+    allow(dynamodb_client).to receive(:query).and_return(query_resp.new([]), query_resp.new([]))
+
+    get '/', {}, 'rack.session' => signed_session
+    body = last_response.body
+
+    expect([last_response.status, body.include?('feedback-item-subject-name'),
+            body.include?('feedback-item-subject-type'),
+            body.include?('class="feedback-item-heading">Your Study Dashboard')]).to eq(
+              [200, true, true, false]
+            )
+  end
+
+  it 'tags /modules/new subject and title fields for feedback' do
+    allow(dynamodb_client).to receive(:query).and_return(
+      query_resp.new([{ 'domain' => 'maths', 'subject_id' => 'sub_1', 'title' => 'Maths' }])
+    )
+
+    get '/modules/new', {}, 'rack.session' => signed_session
+
+    expect([last_response.status,
+            last_response.body.include?('feedback-item-module-subject'),
+            last_response.body.include?('feedback-item-module-title')]).to eq([200, true, true])
+  end
+
+  it 'tags draft module note fields and uploaded materials for feedback' do
+    mod = { 'domain' => 'humanities', 'module_id' => 'm1', 'owner_account_id' => 'google_101',
+            'stage' => 'draft', 'title' => 'Canals' }
+    mats = [{ 'filename' => 'notes.md', 'ingestion_status' => 'uploaded' }]
+    allow(dynamodb_client).to receive_messages(
+      get_item: get_resp.new(mod), query: query_resp.new(mats)
+    )
+
+    get '/modules/m1', {}, 'rack.session' => signed_session
+
+    expect([last_response.status,
+            last_response.body.include?('feedback-item-note-title'),
+            last_response.body.include?('feedback-item-note-content'),
+            last_response.body.include?('feedback-item-uploaded-material')]).to eq(
+              [200, true, true, true]
+            )
+  end
 end

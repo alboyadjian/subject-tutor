@@ -1,5 +1,5 @@
 <section class="card">
-  <h1 class="feedback-item-heading">New Learning Module</h1>
+  <h1>New Learning Module</h1>
   <% if @flash_error %>
     <p class="alert alert-error feedback-item-error" role="alert">
       <%= escape_html(@flash_error) %>
@@ -12,7 +12,7 @@
     <form method="post" action="/modules" class="settings-form">
       <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
       <label for="module-subject">Subject</label>
-      <select id="module-subject" name="subject_id">
+      <select id="module-subject" name="subject_id" class="feedback-item-module-subject">
         <% @subjects.each do |sub| %>
           <option
             value="<%= escape_html(sub['subject_id']) %>"
@@ -26,6 +26,7 @@
         id="module-title"
         name="title"
         type="text"
+        class="feedback-item-module-title"
         required
         placeholder="e.g. Fractions & Mixed Numbers">
       <button type="submit" class="btn">Create Module</button>

@@ -1,6 +1,6 @@
 <section class="card">
   <div class="dashboard-header">
-    <h1 class="feedback-item-heading">Your Study Dashboard</h1>
+    <h1>Your Study Dashboard</h1>
     <% unless @subjects.empty? %>
       <a class="btn" href="/modules/new">New Learning Module</a>
     <% end %>
@@ -61,9 +61,15 @@
   <form method="post" action="/subjects" class="settings-form">
     <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
     <label for="subject-title">Subject name</label>
-    <input id="subject-title" name="title" type="text" required placeholder="e.g. History or Maths">
+    <input
+      id="subject-title"
+      name="title"
+      type="text"
+      class="feedback-item-subject-name"
+      required
+      placeholder="e.g. History or Maths">
     <label for="subject-domain">Subject type</label>
-    <select id="subject-domain" name="domain">
+    <select id="subject-domain" name="domain" class="feedback-item-subject-type">
       <option value="humanities">Humanities (History, Geography, English)</option>
       <option value="maths">Maths</option>
     </select>

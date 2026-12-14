@@ -90,6 +90,8 @@ module PrivacyContract
       summary: 'Limits Feedback report submissions to 10 per hour.' },
     { id: 'feedback_erasure_sentinel', match: '[erased]',
       summary: 'Anonymizes Feedback reports with [erased] on account deletion.' },
+    { id: 'feedback_zero_item_omit', match: 'hide the consent box',
+      summary: 'Hides Screen context opt-in and omits context on pages with zero items.' },
     { id: 'byok_kms_encryption', match: 'AWS KMS',
       summary: 'Encrypts parent BYOK keys with AWS KMS bound to account_id.' }
   ].freeze

@@ -107,10 +107,18 @@ export class FakeElement {
     this.dataset = {};
 
     const classAttr = this.attributes.class || '';
-    this.classList = new Set(classAttr.split(/\s+/).filter(Boolean));
+    const classSet = new Set(classAttr.split(/\s+/).filter(Boolean));
+    this.classList = {
+      add: (...names) => names.forEach((n) => classSet.add(n)),
+      contains: (name) => classSet.has(name),
+      has: (name) => classSet.has(name),
+      remove: (...names) => names.forEach((n) => classSet.delete(n)),
+      [Symbol.iterator]: () => classSet[Symbol.iterator](),
+    };
     this.type = this.attributes.type || '';
     this.value = this.attributes.value || '';
     this.checked = Boolean(this.attributes.checked);
+    this.hidden = Object.prototype.hasOwnProperty.call(this.attributes, 'hidden');
     this.disabled = false;
     this.selectedIndex = 0;
     this.options = [];
@@ -159,6 +167,16 @@ export class FakeElement {
   }
 
   /**
+   * Sets an attribute value.
+   * @param {string} name Attribute name.
+   * @param {string} value Attribute value.
+   * @return {void}
+   */
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+
+  /**
    * Gets or sets className.
    * @return {string} Space-separated classes.
    */
@@ -171,7 +189,9 @@ export class FakeElement {
    * @param {string} value Space-separated classes.
    */
   set className(value) {
-    this.classList = new Set(String(value).split(/\s+/).filter(Boolean));
+    const tokens = String(value).split(/\s+/).filter(Boolean);
+    Array.from(this.classList).forEach((existing) => this.classList.remove(existing));
+    this.classList.add(...tokens);
     this.attributes.class = this.className;
   }
 
@@ -324,6 +344,30 @@ export class FakeDocument {
    */
   constructor() {
     this.body = new FakeElement('body');
+    this.listeners = {};
+  }
+
+  /**
+   * Registers a document-level event listener.
+   * @param {string} type Event type.
+   * @param {Function} listener Callback.
+   * @return {void}
+   */
+  addEventListener(type, listener) {
+    this.listeners[type] = this.listeners[type] || [];
+    this.listeners[type].push(listener);
+  }
+
+  /**
+   * Dispatches a document-level event.
+   * @param {object} event Event object.
+   * @return {Promise<void>} Resolves after listeners complete.
+   */
+  async dispatchEvent(event) {
+    const list = this.listeners[event.type] || [];
+    for (const listener of list) {
+      await listener(event);
+    }
   }
 
   /**

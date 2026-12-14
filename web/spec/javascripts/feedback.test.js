@@ -5,6 +5,7 @@ import {
   buildScreenContext,
   collectScreenItems,
   CONSENT_STORAGE_KEY,
+  HIGHLIGHT_CLASS,
   initFeedbackForm,
   readConsentPreference,
   truncateScreenContext,
@@ -213,4 +214,102 @@ test('initFeedbackForm preserves textarea and shows inline error on failed respo
 
   assert.equal(message.value, 'Keep my draft');
   assert.equal(status.textContent, 'Too many feedback reports right now.');
+});
+
+test('initFeedbackForm hides consent group and omits screenContext when zero capturable items exist', async () => {
+  const doc = new FakeDocument();
+  const storage = createMemoryStorage();
+  const form = doc.createElement('form', { 'action': '/feedback', 'data-app-version': 'test@1' });
+  const csrf = doc.createElement('input', { name: '_csrf', type: 'hidden', value: 'csrf123' });
+  const message = doc.createElement('textarea', { id: 'feedback-message' });
+  const consentGroup = doc.createElement('div', { id: 'feedback-consent-group', hidden: '' });
+  const checkbox = doc.createElement('input', { id: 'feedback-include-context', type: 'checkbox' });
+  const status = doc.createElement('p', { id: 'feedback-status' });
+  consentGroup.append(checkbox);
+  form.append(csrf, message, consentGroup, status);
+
+  const redactedOnly = doc.createElement('div', {
+    'class': 'feedback-item-secret',
+    'data-feedback-redact': '',
+  });
+  redactedOnly.append('Hidden');
+  doc.body.append(redactedOnly, form);
+
+  const calls = [];
+  initFeedbackForm(form, {
+    fetchFn: async (url, init) => {
+      calls.push(JSON.parse(init.body));
+      return { json: async () => ({ ok: true }), ok: true };
+    },
+    locationObj: { pathname: '/privacy' },
+    rootDocument: doc,
+    storage,
+    windowObj: { innerHeight: 768, innerWidth: 1024 },
+  });
+
+  assert.equal(consentGroup.hidden, true);
+  assert.equal(storage.getItem(CONSENT_STORAGE_KEY), null);
+
+  message.value = 'Typo on privacy page';
+  await form.dispatchEvent({ preventDefault() {}, type: 'submit' });
+
+  assert.equal(calls.length, 1);
+  assert.equal('screenContext' in calls[0], false);
+  assert.deepEqual(Object.keys(calls[0]).sort(), ['_csrf', 'message', 'website']);
+});
+
+test('initFeedbackForm reveals consent group, toggles explainer, highlights capturable items, and clears on Escape/submit', async () => {
+  const doc = new FakeDocument();
+  const storage = createMemoryStorage();
+  const form = doc.createElement('form', { action: '/feedback' });
+  const csrf = doc.createElement('input', { name: '_csrf', type: 'hidden', value: 'csrf123' });
+  const message = doc.createElement('textarea', { id: 'feedback-message' });
+  const consentGroup = doc.createElement('div', { id: 'feedback-consent-group', hidden: '' });
+  const checkbox = doc.createElement('input', { id: 'feedback-include-context', type: 'checkbox' });
+  const infoBtn = doc.createElement('button', {
+    'aria-expanded': 'false',
+    'id': 'feedback-context-info-btn',
+    'type': 'button',
+  });
+  const explainer = doc.createElement('div', { id: 'feedback-context-explainer', hidden: '' });
+  const status = doc.createElement('p', { id: 'feedback-status' });
+  consentGroup.append(checkbox, infoBtn, explainer);
+  form.append(csrf, message, consentGroup, status);
+
+  const capturable = doc.createElement('p', { class: 'feedback-item-prompt' });
+  capturable.append('Explain osmosis.');
+  const redacted = doc.createElement('div', {
+    'class': 'feedback-item-secret',
+    'data-feedback-redact': '',
+  });
+  redacted.append('Secret');
+  doc.body.append(capturable, redacted, form);
+
+  initFeedbackForm(form, {
+    fetchFn: async () => ({ json: async () => ({ ok: true }), ok: true }),
+    rootDocument: doc,
+    storage,
+  });
+
+  assert.equal(consentGroup.hidden, false);
+  assert.equal(explainer.hidden, true);
+
+  await infoBtn.dispatchEvent({ type: 'click' });
+  assert.equal(explainer.hidden, false);
+  assert.equal(infoBtn.getAttribute('aria-expanded'), 'true');
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), true);
+  assert.equal(redacted.classList.contains(HIGHLIGHT_CLASS), false);
+
+  await doc.dispatchEvent({ key: 'Escape', type: 'keydown' });
+  assert.equal(explainer.hidden, true);
+  assert.equal(infoBtn.getAttribute('aria-expanded'), 'false');
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
+
+  await infoBtn.dispatchEvent({ type: 'click' });
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), true);
+
+  message.value = 'Looks good';
+  await form.dispatchEvent({ preventDefault() {}, type: 'submit' });
+  assert.equal(explainer.hidden, true);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
 });

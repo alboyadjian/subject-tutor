@@ -44,16 +44,26 @@
   <form method="post" action="/modules/<%= escape_html(@mod['module_id']) %>/notes" class="settings-form">
     <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
     <label for="note-title">Note title</label>
-    <input id="note-title" name="title" type="text" placeholder="Class summary">
+    <input
+      id="note-title"
+      name="title"
+      type="text"
+      class="feedback-item-note-title"
+      placeholder="Class summary">
     <label for="note-content">Notes</label>
-    <textarea id="note-content" name="content" rows="4" required></textarea>
+    <textarea
+      id="note-content"
+      name="content"
+      rows="4"
+      class="feedback-item-note-content"
+      required></textarea>
     <button type="submit" class="btn btn-secondary">Save Notes</button>
   </form>
 
   <h2>Uploaded Materials (<%= @materials.size %>)</h2>
   <ul class="module-list" id="uploaded-materials-list">
     <% @materials.each do |mat| %>
-      <li class="module-item">
+      <li class="module-item feedback-item-uploaded-material">
         <span><%= escape_html(mat['filename']) %></span>
         <span class="badge"><%= escape_html(mat['ingestion_status']) %></span>
       </li>
