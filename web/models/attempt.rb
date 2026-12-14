@@ -53,6 +53,7 @@ class Attempt
       'phase' => attrs.fetch(:phase).to_s,
       'prompt_summary' => attrs[:prompt_summary].to_s[0, 500],
       'step_number' => attrs[:step_number].to_i,
+      'substage' => attrs[:substage]&.to_s,
       'turn_kind' => attrs[:turn_kind].to_s
     }
   end
@@ -60,6 +61,7 @@ class Attempt
   private def attempt_response_fields(attrs)
     {
       'handout_discrepancy_credited' => attrs[:handout_discrepancy_credited] == true,
+      'hints_used' => attrs[:hints_used]&.to_i,
       'maths_check_status' => (attrs[:maths_check_status] || 'n/a').to_s,
       'misconception_type' => attrs[:misconception_type]&.to_s,
       'not_sure' => attrs[:not_sure] == true, 'rubric_rating' => attrs.fetch(:rubric_rating).to_f,
