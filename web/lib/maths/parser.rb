@@ -18,7 +18,18 @@ module Maths
       value = parse_expr
       raise ParseError, "Unexpected token #{@tokens[@pos].inspect}" if @pos < @tokens.size
 
-      { rational: value, simplified: !@tokenizer.unsimplified }
+      literal = single_literal?
+      {
+        form: literal ? @tokenizer.last_form : :expression,
+        rational: value,
+        simplified: literal && !@tokenizer.unsimplified
+      }
+    end
+
+    private def single_literal?
+      return true if @tokens.size == 1 && @tokens[0].is_a?(Rational)
+
+      @tokens.size == 2 && @tokens[0] == '-' && @tokens[1].is_a?(Rational)
     end
 
     private def parse_expr

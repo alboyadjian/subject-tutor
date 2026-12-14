@@ -6,14 +6,17 @@ module Maths
   class Tokenizer
     MIXED_PATTERN = %r{\A(\d+)\s+(\d+)/(\d+)}
     FRACTION_PATTERN = %r{\A(\d+)/(\d+)}
-    DECIMAL_PATTERN = /\A(\d+\.\d+)/
+    DECIMAL_PATTERN = /\A(\d*\.\d+)/
     INT_PATTERN = /\A(\d+)/
-    OPERATOR_MAP = { '×' => '*', 'x' => '*', '÷' => '/' }.freeze
+    OPERATOR_MAP = {
+      '×' => '*', 'x' => '*', 'X' => '*', '·' => '*', '÷' => '/', '−' => '-'
+    }.freeze
 
-    attr_reader :unsimplified
+    attr_reader :last_form, :unsimplified
 
     def initialize(input)
       @raw = input.to_s.strip
+      @last_form = nil
       @unsimplified = false
     end
 
@@ -33,7 +36,7 @@ module Maths
     end
 
     private def next_token(rest)
-      return match_literal(rest) if rest.match?(/\A\d/)
+      return match_literal(rest) if rest.match?(/\A(?:\d|\.\d)/)
       return [rest[0], rest[1..]] if %w[( ) + - * /].include?(rest[0])
       return [OPERATOR_MAP[rest[0]], rest[1..]] if OPERATOR_MAP.key?(rest[0])
 
@@ -57,10 +60,17 @@ module Maths
 
     private def match_decimal_or_int(rest)
       if (match = rest.match(DECIMAL_PATTERN))
-        [Rational(match[1]), rest[match[0].length..]]
+        build_decimal(match[1], rest[match[0].length..])
       elsif (match = rest.match(INT_PATTERN))
+        @last_form = :integer
         [Rational(match[1].to_i, 1), rest[match[0].length..]]
       end
+    end
+
+    private def build_decimal(raw_decimal, remaining)
+      @last_form = :decimal
+      literal = raw_decimal.start_with?('.') ? "0#{raw_decimal}" : raw_decimal
+      [Rational(literal), remaining]
     end
 
     private def build_mixed(whole, num, den)
@@ -68,7 +78,8 @@ module Maths
       den_i = den.to_i
       raise ParseError, 'Zero denominator' if den_i.zero?
 
-      @unsimplified = true if num_i.gcd(den_i) > 1 || num_i >= den_i
+      @last_form = :mixed
+      @unsimplified = true if num_i.gcd(den_i) > 1 || num_i >= den_i || den_i == 1
       Rational(whole.to_i, 1) + Rational(num_i, den_i)
     end
 
@@ -77,7 +88,8 @@ module Maths
       den_i = den.to_i
       raise ParseError, 'Zero denominator' if den_i.zero?
 
-      @unsimplified = true if num_i.gcd(den_i) > 1
+      @last_form = num_i >= den_i && den_i > 1 ? :improper_fraction : :proper_fraction
+      @unsimplified = true if num_i.gcd(den_i) > 1 || den_i == 1
       Rational(num_i, den_i)
     end
   end

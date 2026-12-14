@@ -11,19 +11,21 @@ module Maths
         {
           canonical: format_canonical(rational),
           decimal: rational.to_f,
+          form: parsed[:form],
           mixed: format_mixed(rational),
           rational:,
           simplified: parsed[:simplified]
         }
       end
 
-      def check_answer(student_input:, expected_expression:)
+      def check_answer(student_input:, expected_expression:, require_mixed: false)
         expected = evaluate(expected_expression)
         student = evaluate(student_input)
-        status = classify_match(expected, student)
-        { expected:, status:, student: }
+        status, reason = classify_match(expected, student, require_mixed:)
+        { expected:, reason:, status:, student: }
       rescue ParseError
-        { expected: safe_evaluate(expected_expression), status: :unparseable, student: nil }
+        { expected: safe_evaluate(expected_expression), reason: nil,
+          status: :unparseable, student: nil }
       end
 
       def format_canonical(rational)
@@ -42,10 +44,18 @@ module Maths
         "#{sign}#{whole} #{rem}/#{abs_val.denominator}"
       end
 
-      private def classify_match(expected, student)
-        return :incorrect unless student[:rational] == expected[:rational]
+      private def classify_match(expected, student, require_mixed:)
+        return [:incorrect, nil] unless student[:rational] == expected[:rational]
+        return [:equivalent_unsimplified, unsimplified_reason(student)] unless student[:simplified]
+        if require_mixed && expected[:mixed] && student[:form] != :mixed
+          return [:equivalent_unsimplified, 'mixed_number_required']
+        end
 
-        student[:simplified] ? :exact_simplified : :equivalent_unsimplified
+        [:exact_simplified, nil]
+      end
+
+      private def unsimplified_reason(student)
+        student[:form] == :expression ? 'unevaluated_expression' : 'not_lowest_terms'
       end
 
       private def safe_evaluate(expr)
