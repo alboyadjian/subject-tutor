@@ -88,6 +88,7 @@ module ModuleHelpers
     case mod['stage']
     when 'ingesting' then erb(:'modules/ingesting', layout: :layout)
     when 'reviewing_map' then redirect("/modules/#{mod['module_id']}/map")
+    when 'diagnostic' then redirect("/modules/#{mod['module_id']}/study")
     when 'draft', 'ingest_failed' then erb(:'modules/show', layout: :layout)
     else erb(:'modules/active', layout: :layout)
     end
@@ -110,6 +111,9 @@ module ModuleHelpers
 
   def stage_redirect_url(mod)
     base = "/modules/#{mod['module_id']}"
-    mod['stage'] == 'reviewing_map' ? "#{base}/map" : base
+    return "#{base}/map" if mod['stage'] == 'reviewing_map'
+    return "#{base}/study" if mod['stage'] == 'diagnostic'
+
+    base
   end
 end

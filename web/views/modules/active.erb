@@ -9,5 +9,14 @@
     Your <strong>Concept map</strong> and <strong>Materials</strong> are frozen
     and ready for <strong><%= escape_html(stage_label(@mod['stage'])) %></strong>.
   </p>
+  <% if @mod['diagnostic_score'] %>
+    <p class="usage-summary">
+      <strong>Diagnostic baseline:</strong> <%= escape_html(@mod['diagnostic_score']) %>%
+      <% if @mod['diagnostic_content_score'] || @mod['diagnostic_skill_score'] %>
+        (Content: <%= escape_html(@mod['diagnostic_content_score'] || '—') %>%,
+        Skills: <%= escape_html(@mod['diagnostic_skill_score'] || '—') %>%)
+      <% end %>
+    </p>
+  <% end %>
   <p><a class="btn btn-secondary" href="/">Back to Dashboard</a></p>
 </section>

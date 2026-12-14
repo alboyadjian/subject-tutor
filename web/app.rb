@@ -15,7 +15,10 @@ require_relative 'lib/markdown'
 require_relative 'lib/module_routes'
 require_relative 'lib/oauth'
 require_relative 'lib/settings_routes'
+require_relative 'lib/study_routes'
 require_relative 'lib/usage_limiter'
+require_relative 'models/allowlist'
+require_relative 'models/attempt'
 require_relative 'models/byok_key'
 require_relative 'models/concept_map'
 require_relative 'models/feedback_report'
@@ -25,6 +28,7 @@ require_relative 'models/material'
 require_relative 'models/privacy_contract'
 require_relative 'models/schema'
 require_relative 'models/store'
+require_relative 'models/study_session'
 require_relative 'models/subject'
 require_relative 'services/dev_students'
 require_relative 'services/secrets'
@@ -56,15 +60,13 @@ class App < Sinatra::Base
   register FeedbackRoutes
   register ModuleRoutes
   register SettingsRoutes
+  register StudyRoutes
 
   before do
-    if %w[POST PUT PATCH DELETE].include?(request.request_method) && !valid_csrf_token?
-      if json_request?
-        json_halt 403, error: 'Invalid CSRF token. Please reload the page and try again.', ok: false
-      end
+    next unless %w[POST PUT PATCH DELETE].include?(request.request_method) && !valid_csrf_token?
 
-      halt 403, erb(:access_denied, layout: :layout, locals: { reason: 'Invalid CSRF token.' })
-    end
+    json_halt(403, error: 'Invalid CSRF token.', ok: false) if json_request?
+    halt 403, erb(:access_denied, layout: :layout, locals: { reason: 'Invalid CSRF token.' })
   end
 
   before '/dev/*' do

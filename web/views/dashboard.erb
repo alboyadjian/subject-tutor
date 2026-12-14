@@ -44,8 +44,8 @@
                 </div>
                 <% if mod['diagnostic_score'] || mod['best_capstone_score'] %>
                   <span class="muted">
-                    Diagnostic: <%= escape_html(mod['diagnostic_score'] || '—') %>
-                    → Capstone: <%= escape_html(mod['best_capstone_score'] || '—') %>
+                    Diagnostic: <%= mod['diagnostic_score'] ? "#{escape_html(mod['diagnostic_score'])}%" : '—' %>
+                    → Capstone: <%= mod['best_capstone_score'] ? "#{escape_html(mod['best_capstone_score'])}%" : '—' %>
                   </span>
                 <% end %>
               </li>

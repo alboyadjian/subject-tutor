@@ -1,0 +1,130 @@
+<section
+  class="card turn-card"
+  data-turn-card
+  data-module-id="<%= escape_html(@mod['module_id']) %>"
+  data-respond-url="/modules/<%= escape_html(@mod['module_id']) %>/study/respond"
+  data-csrf="<%= escape_html(csrf_token) %>">
+  <% step = @session['step_number'].to_i %>
+  <% total = [@session['estimated_total'].to_i, step].max %>
+  <% pct = [(step.to_f / total * 100).round, 100].min %>
+  <% evaluated = @turn['status'] == 'evaluated' %>
+  <% eval_data = @turn['evaluation'] || {} %>
+
+  <header class="feedback-item-module-header">
+    <div class="turn-breadcrumb">
+      <span class="badge"><%= escape_html(@mod['domain']) %></span>
+      <span>Diagnostic · Step <%= step %> of ~<%= total %></span>
+    </div>
+    <h1 class="feedback-item-heading"><%= escape_html(@mod['title']) %></h1>
+    <div class="turn-progress-track" aria-hidden="true">
+      <div class="turn-progress-bar" style="width: <%= pct %>%"></div>
+    </div>
+  </header>
+
+  <div class="turn-concept-row feedback-item-concept-node">
+    <strong><%= escape_html(@turn['concept_title']) %></strong>
+    <span class="badge"><%= escape_html(@turn['concept_kind']) %></span>
+  </div>
+
+  <div class="turn-prompt feedback-item-prompt">
+    <%= Markdown.render(@turn['prompt_markdown']) %>
+
+    <% unless @turn['source_excerpt'].to_s.strip.empty? %>
+      <blockquote class="source-excerpt">
+        <%= Markdown.render(@turn['source_excerpt']) %>
+      </blockquote>
+    <% end %>
+
+    <% Array(@turn['asset_urls']).each_with_index do |url, idx| %>
+      <div class="visual-source">
+        <button
+          type="button"
+          class="visual-source-btn"
+          data-lightbox-src="<%= escape_html(url) %>"
+          aria-label="Zoom figure <%= idx + 1 %>">
+          <img src="<%= escape_html(url) %>" alt="Study figure <%= idx + 1 %>">
+          <span class="muted">Click to zoom figure</span>
+        </button>
+      </div>
+    <% end %>
+  </div>
+
+  <form
+    class="turn-response-form"
+    method="post"
+    action="/modules/<%= escape_html(@mod['module_id']) %>/study/respond"
+    data-turn-form>
+    <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+
+    <% if @turn['turn_kind'] == 'maths_problem' %>
+      <label class="field-label" for="student-working">Your working / steps</label>
+      <textarea
+        id="student-working"
+        name="student_working"
+        rows="3"
+        class="feedback-item-student-working"
+        placeholder="Show your steps here so we can spot how you solved it..."
+        <%= 'disabled' if evaluated %>><%= escape_html(@turn['student_working'] || '') %></textarea>
+
+      <div class="math-input-widget" data-math-input-widget>
+        <label class="field-label" for="student-answer">Final answer</label>
+        <div class="math-toolbar" role="toolbar" aria-label="Maths symbols">
+          <button type="button" class="math-key-btn" data-math-insert="fraction">a/b</button>
+          <button type="button" class="math-key-btn" data-math-insert="mixed">Mixed</button>
+          <button type="button" class="math-key-btn" data-math-insert="multiply">×</button>
+          <button type="button" class="math-key-btn" data-math-insert="divide">÷</button>
+        </div>
+        <input
+          id="student-answer"
+          type="text"
+          name="student_answer"
+          class="feedback-item-student-answer"
+          placeholder="e.g. 3/5 or 2 1/3"
+          value="<%= escape_html(@turn['student_answer'] || '') %>"
+          data-math-input
+          <%= 'disabled' if evaluated %>
+          autocomplete="off">
+        <div class="math-preview-pill" data-math-preview aria-live="polite">
+          Preview: <span class="muted">type a fraction like 3/5 or 2 1/3</span>
+        </div>
+      </div>
+    <% else %>
+      <label class="field-label" for="student-answer">Your answer</label>
+      <textarea
+        id="student-answer"
+        name="student_answer"
+        rows="4"
+        class="feedback-item-student-answer"
+        placeholder="Write what you remember in your own words..."
+        <%= 'disabled' if evaluated %>><%= escape_html(@turn['student_answer'] || '') %></textarea>
+    <% end %>
+
+    <p class="alert alert-error hidden" role="alert" data-turn-error></p>
+
+    <div class="turn-actions <%= 'hidden' if evaluated %>" data-turn-actions>
+      <button type="submit" class="btn" data-submit-btn>Submit answer</button>
+      <button type="button" class="btn btn-secondary" data-not-sure-btn>
+        I'm not sure yet
+      </button>
+    </div>
+  </form>
+
+  <section
+    class="tutor-reply feedback-item-tutor-reply <%= 'hidden' unless evaluated %>"
+    aria-live="polite"
+    data-tutor-reply>
+    <h2>Tutor feedback</h2>
+    <div data-tutor-reply-body>
+      <%= Markdown.render(eval_data['tutor_feedback']) if evaluated %>
+    </div>
+    <form method="post" action="/modules/<%= escape_html(@mod['module_id']) %>/study/continue">
+      <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+      <button type="submit" class="btn" data-continue-btn>Continue →</button>
+    </form>
+  </section>
+</section>
+
+<dialog class="figure-lightbox" data-figure-lightbox>
+  <button type="button" class="btn btn-secondary" data-lightbox-close>Close</button>
+  <img src="" alt="Zoomed study figure" data-lightbox-img>
+</dialog>
