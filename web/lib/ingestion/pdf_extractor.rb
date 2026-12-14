@@ -54,7 +54,9 @@ module Ingestion
       response = @llm_provider.complete_text(
         system: vision_system_prompt,
         messages: [{ role: 'user', content: "Transcribe all #{page_count} page(s) cleanly." }],
-        attachments: [{ data: Base64.strict_encode64(raw_bytes), mime_type: 'application/pdf' }]
+        attachments: [{ data: Base64.strict_encode64(raw_bytes), mime_type: 'application/pdf' }],
+        max_tokens: 8192,
+        thinking_level: :minimal
       )
       units = [{ 'asset_keys' => [], 'markdown' => response.text.strip, 'notes' => '',
                  'skip_assessment' => false, 'unit_index' => 1 }]

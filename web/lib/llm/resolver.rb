@@ -32,8 +32,9 @@ module LLM
       # Returns an unthrottled BYOK adapter when the student has one saved, or
       # the shared `GeminiAdapter` wrapped in `RateLimitedProvider`.
       #
-      # Uses `GeminiAdapter::INGESTION_MODEL` when `operation` is `:extraction`
-      # or `:ingestion` unless a BYOK `model_override` is set.
+      # Uses `GeminiAdapter::INGESTION_MODEL` when `operation` is `:ingestion`,
+      # and `GeminiAdapter::DEFAULT_MODEL` for `:study_turn` and `:extraction`,
+      # unless a BYOK `model_override` is set.
       def for_student(
         account_id, operation: :study_turn, store: Store.new, transport: nil, usage_limiter: nil
       )
@@ -58,11 +59,7 @@ module LLM
       end
 
       private def gemini_model_for(operation)
-        if %i[extraction ingestion].include?(operation.to_sym)
-          GeminiAdapter::INGESTION_MODEL
-        else
-          GeminiAdapter::DEFAULT_MODEL
-        end
+        operation.to_sym == :ingestion ? GeminiAdapter::INGESTION_MODEL : GeminiAdapter::DEFAULT_MODEL
       end
     end
   end

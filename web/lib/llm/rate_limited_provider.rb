@@ -23,7 +23,7 @@ module LLM
     def provider_name = provider.provider_name
     def ping! = provider.ping!
 
-    def complete_text(system:, messages:, attachments: [], max_tokens: 1024, thinking_level: nil)
+    def complete_text(system:, messages:, attachments: [], max_tokens: 2048, thinking_level: nil)
       run_with_quota do
         provider.complete_text(system:, messages:, attachments:, max_tokens:, thinking_level:)
       end

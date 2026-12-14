@@ -1,18 +1,14 @@
 # frozen_string_literal: true
 
 require 'base64'
-require 'rexml/document'
-require 'stringio'
-require 'zip'
 require_relative '../../models/schema'
+require_relative 'pptx_archive'
 
 module Ingestion
   # Extracts `.pptx` slide text, speaker notes, and embedded media in memory
-  # using `rubyzip`.
+  # using `PptxArchive` and bounded concurrency for vision transcription.
   class PptxExtractor
-    BOILERPLATE_PATTERN = /\b(cc\s*by(?:-nc|-sa|-nd)?|creative commons|thank you|thanks for)\b/i
-    IMAGE_MIME = { '.jpg' => 'image/jpeg', '.jpeg' => 'image/jpeg',
-                   '.png' => 'image/png', '.webp' => 'image/webp' }.freeze
+    MAX_CONCURRENCY = 4
 
     def initialize(llm_provider:, store:)
       @llm_provider = llm_provider
@@ -25,100 +21,82 @@ module Ingestion
     # images. Marks text-only license or thank-you slides `skip_assessment: true`.
     def extract(account_id:, material_id:, module_id:, raw_bytes:)
       ctx = { account_id:, material_id:, module_id: }
-      results = []
-      Zip::File.open_buffer(StringIO.new(raw_bytes)) do |zip|
-        results = slide_entries(zip).each_with_index.map do |entry, idx|
-          process_slide(zip, entry, idx + 1, ctx)
-        end
-      end
+      slides = PptxArchive.read_slides(raw_bytes)
+      results = process_slides(slides, ctx)
       { 'units' => results.map(&:first), 'vision_calls' => results.count(&:last) }
     end
 
-    private def slide_entries(zip)
-      zip.glob('ppt/slides/slide*.xml').sort_by { |e| e.name[/(\d+)\.xml\z/, 1].to_i }
+    private def process_slides(slides, ctx)
+      vision_slides = slides.count { |s| !s[:images].empty? && !s[:skip] }
+      return slides.map { |slide| process_slide(slide, ctx) } if vision_slides <= 1
+
+      run_concurrently(slides, ctx)
     end
 
-    private def process_slide(zip, entry, num, ctx)
-      text = extract_xml_text(entry.get_input_stream.read)
-      rels = read_slide_rels(zip, entry.name)
-      notes = read_notes_text(zip, rels[:notes])
-      skip = text.match?(BOILERPLATE_PATTERN) && rels[:images].empty?
-      assets, attachments = upload_media(zip, rels[:images], ctx)
-      markdown, called = build_slide_markdown(text, notes, attachments, skip)
-      [{ 'asset_keys' => assets, 'markdown' => markdown, 'notes' => notes,
-         'skip_assessment' => skip, 'unit_index' => num }, called]
+    private def run_concurrently(slides, ctx)
+      queue = build_index_queue(slides.size)
+      results = Array.new(slides.size)
+      workers = Array.new([MAX_CONCURRENCY, slides.size].min) do
+        Thread.new { drain_queue(queue, slides, results, ctx) }
+      end
+      workers.each(&:value)
+      results
     end
 
-    private def build_slide_markdown(text, notes, attachments, skip)
-      return [text, false] if attachments.empty? || skip
+    private def build_index_queue(count)
+      queue = Thread::Queue.new
+      count.times { |idx| queue << idx }
+      queue.close
+      queue
+    end
 
+    private def drain_queue(queue, slides, results, ctx)
+      while (idx = queue.pop)
+        results[idx] = process_slide(slides[idx], ctx)
+      end
+    rescue StandardError
+      queue.clear
+      raise
+    end
+
+    private def process_slide(slide, ctx)
+      assets, attachments = upload_media(slide[:images], ctx)
+      markdown, called = build_slide_markdown(slide, attachments)
+      [{ 'asset_keys' => assets, 'markdown' => markdown, 'notes' => slide[:notes],
+         'skip_assessment' => slide[:skip], 'unit_index' => slide[:num] }, called]
+    end
+
+    private def build_slide_markdown(slide, attachments)
+      return [slide[:text], false] if attachments.empty? || slide[:skip]
+
+      prompt = "Slide text:\n#{slide[:text]}\nNotes:\n#{slide[:notes]}"
       response = @llm_provider.complete_text(
         system: 'Describe the slide diagram/visual and transcribe any text into Markdown.',
-        messages: [{ role: 'user', content: "Slide text:\n#{text}\nNotes:\n#{notes}" }],
-        attachments:
+        messages: [{ role: 'user', content: prompt }],
+        attachments:, max_tokens: 4096, thinking_level: :minimal
       )
-      ["#{text}\n\n#{response.text.strip}".strip, true]
+      ["#{slide[:text]}\n\n#{response.text.strip}".strip, true]
     end
 
-    private def upload_media(zip, image_paths, ctx)
+    private def upload_media(images, ctx)
       assets = []
       attachments = []
-      image_paths.each do |path|
-        uploaded = upload_single_media(zip, path, ctx)
-        next unless uploaded
-
-        assets << uploaded[:s3_key]
-        attachments << uploaded[:attachment]
+      images.each do |img|
+        s3_key = upload_single_media(img, ctx)
+        assets << s3_key
+        attachments << { data: Base64.strict_encode64(img[:bytes]), mime_type: img[:mime] }
       end
       [assets, attachments]
     end
 
-    private def upload_single_media(zip, path, ctx)
-      entry = zip.find_entry(path)
-      return nil unless entry
-
-      bytes = entry.get_input_stream.read
-      mime = IMAGE_MIME.fetch(File.extname(path).downcase, 'image/png')
+    private def upload_single_media(img, ctx)
       s3_key = Schema.s3_normalized_asset_key(
-        ctx[:account_id], ctx[:module_id], ctx[:material_id], File.basename(path)
+        ctx[:account_id], ctx[:module_id], ctx[:material_id], img[:filename]
       )
-      @store.s3.put_object(bucket: @store.bucket_name, key: s3_key, body: bytes, content_type: mime)
-      { attachment: { data: Base64.strict_encode64(bytes), mime_type: mime }, s3_key: }
-    end
-
-    private def read_slide_rels(zip, slide_name)
-      rels_path = "#{slide_name.sub('ppt/slides/', 'ppt/slides/_rels/')}.rels"
-      entry = zip.find_entry(rels_path)
-      return { images: [], notes: nil } unless entry
-
-      collect_rel_targets(REXML::Document.new(entry.get_input_stream.read))
-    end
-
-    private def collect_rel_targets(doc)
-      images = []
-      notes = nil
-      doc.elements.each('Relationships/Relationship') do |rel|
-        target = rel.attributes['Target'].to_s.sub(%r{\A\.\./}, 'ppt/')
-        type = rel.attributes['Type'].to_s
-        images << target if type.end_with?('/image')
-        notes = target if type.end_with?('/notesSlide')
-      end
-      { images:, notes: }
-    end
-
-    private def read_notes_text(zip, notes_path)
-      return '' unless notes_path
-
-      entry = zip.find_entry(notes_path)
-      entry ? extract_xml_text(entry.get_input_stream.read) : ''
-    end
-
-    private def extract_xml_text(xml_str)
-      texts = []
-      REXML::Document.new(xml_str).elements.each('//a:t') do |node|
-        texts << node.text.to_s unless node.text.to_s.strip.empty?
-      end
-      texts.join("\n")
+      @store.s3.put_object(
+        bucket: @store.bucket_name, key: s3_key, body: img[:bytes], content_type: img[:mime]
+      )
+      s3_key
     end
   end
 end

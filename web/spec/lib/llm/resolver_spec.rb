@@ -41,7 +41,7 @@ RSpec.describe LLM::Resolver do
       expect([study_turn.class, study_turn.model, extraction.operation, extraction.model,
               ingestion.model]).to eq(
                 [LLM::RateLimitedProvider, 'gemini-3.5-flash-lite', :extraction,
-                 'gemini-4-hydrogen', 'gemini-4-hydrogen']
+                 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
               )
     ensure
       ENV.delete('GEMINI_API_KEY')

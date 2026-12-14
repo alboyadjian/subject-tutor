@@ -52,6 +52,32 @@ RSpec.describe LLM::GeminiAdapter do
 
     h_adapter.ping!
 
-    expect(captured[:body].dig(:generationConfig, :thinkingConfig, :thinkingLevel)).to eq('LOW')
+    expect([captured[:body].dig(:generationConfig, :maxOutputTokens),
+            captured[:body].dig(:generationConfig, :thinkingConfig, :thinkingLevel)])
+      .to eq([16, 'LOW'])
+  end
+
+  it 'adds thinking headroom to maxOutputTokens for non-ping calls' do
+    captured = {}
+    allow(transport).to receive(:post_json) do |**args|
+      captured.merge!(args)
+      { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => '{"score":3}' }] } }] }
+    end
+    schema = { 'required' => ['score'], 'properties' => { 'score' => { 'type' => 'integer' } } }
+
+    adapter.complete_json(system: 'Grade', messages: [{ role: 'user', content: 'Hi' }],
+                          schema:, thinking_level: :medium)
+
+    expect(captured[:body].dig(:generationConfig, :maxOutputTokens)).to eq(10_240)
+  end
+
+  it 'skips thought parts and includes finishReason when visible text is empty' do
+    allow(transport).to receive(:post_json).and_return(
+      'candidates' => [{ 'content' => { 'parts' => [{ 'text' => 'internal', 'thought' => true }] },
+                         'finishReason' => 'MAX_TOKENS' }]
+    )
+
+    expect { adapter.complete_text(system: 'T', messages: [{ role: 'user', content: 'Hi' }]) }
+      .to raise_error(LLM::InvalidResponseError, /finishReason: MAX_TOKENS/)
   end
 end

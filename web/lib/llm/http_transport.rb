@@ -10,7 +10,7 @@ module LLM
   # Sends JSON POST requests to LLM endpoints and maps HTTP/network failures to
   # `LLM::Error` subclasses while logging sanitized error details.
   class HttpTransport
-    DEFAULT_TIMEOUT = 60
+    DEFAULT_TIMEOUT = 120
     HANDSHAKE_TIMEOUT = 5
     NETWORK_ERRORS = [
       Errno::ECONNREFUSED, Errno::ECONNRESET, Net::OpenTimeout,
