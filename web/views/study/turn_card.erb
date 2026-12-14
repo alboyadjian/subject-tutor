@@ -28,7 +28,7 @@
   <div class="turn-prompt feedback-item-prompt">
     <%= Markdown.render(@turn['prompt_markdown']) %>
 
-    <% unless @turn['source_excerpt'].to_s.strip.empty? %>
+    <% unless maths_answer_turn?(@turn) || @turn['source_excerpt'].to_s.strip.empty? %>
       <blockquote class="source-excerpt">
         <%= Markdown.render(@turn['source_excerpt']) %>
       </blockquote>

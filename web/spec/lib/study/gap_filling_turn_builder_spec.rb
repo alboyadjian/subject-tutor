@@ -90,4 +90,39 @@ RSpec.describe Study::GapFillingTurnBuilder do
 
     expect(prompts_sent.first).to include('Describe, Explain, Infer and Evaluate')
   end
+
+  it 'omits source_excerpt from maths schema and clears any returned excerpt' do
+    schemas = []
+    allow(provider).to receive(:complete_json) do |**args|
+      schemas << args[:schema]
+      LLM::Response.new(
+        data: { 'problem_expression' => '1/4 + 1/2', 'prompt_markdown' => 'Add 1/4 and 1/2.',
+                'source_excerpt' => 'Extra problem' },
+        model: 'gemini', provider: 'gemini', text: '{}', usage: {}
+      )
+    end
+    step = { 'concept_id' => 'add', 'substage' => 'practice', 'turn_kind' => 'practice' }
+
+    turn = builder.build(mod: maths_mod, step:, concept_map:)
+
+    expect([schemas.first['properties'].key?('source_excerpt'),
+            turn['source_excerpt']]).to eq([false, ''])
+  end
+
+  it 'preserves source_excerpt on humanities skill practice turns' do
+    schemas = []
+    allow(provider).to receive(:complete_json) do |**args|
+      schemas << args[:schema]
+      LLM::Response.new(
+        data: { 'prompt_markdown' => 'Evaluate this source.', 'source_excerpt' => 'Diary, 1642.' },
+        model: 'gemini', provider: 'gemini', text: '{}', usage: {}
+      )
+    end
+    step = { 'concept_id' => 'src', 'substage' => 'practice', 'turn_kind' => 'practice' }
+
+    turn = builder.build(mod: history_mod, step:, concept_map:)
+
+    expect([schemas.first['properties'].key?('source_excerpt'),
+            turn['source_excerpt']]).to eq([true, 'Diary, 1642.'])
+  end
 end

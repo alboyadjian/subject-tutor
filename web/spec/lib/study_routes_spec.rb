@@ -191,4 +191,34 @@ RSpec.describe StudyRoutes do
 
     expect([last_response.status, JSON.parse(last_response.body)['ok']]).to eq([429, false])
   end
+
+  it 'does not render source_excerpt on a maths Turn Card even if persisted on the turn' do
+    session = active_session.merge(
+      'current_turn' => active_session['current_turn'].merge('source_excerpt' => 'Second problem')
+    )
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(diag_mod),
+                                                            get_resp.new(session))
+
+    get '/modules/m1/study', {}, 'rack.session' => signed_session
+
+    expect([last_response.status, last_response.body.include?('source-excerpt'),
+            last_response.body.include?('Second problem')]).to eq([200, false, false])
+  end
+
+  it 'renders source_excerpt on a humanities source_analysis Turn Card' do
+    hum_mod = diag_mod.merge('domain' => 'humanities')
+    session = active_session.merge(
+      'current_turn' => active_session['current_turn'].merge(
+        'problem_expression' => nil, 'source_excerpt' => 'Primary source text.',
+        'turn_kind' => 'source_analysis'
+      )
+    )
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(hum_mod),
+                                                            get_resp.new(session))
+
+    get '/modules/m1/study', {}, 'rack.session' => signed_session
+
+    expect([last_response.status, last_response.body.include?('class="source-excerpt"'),
+            last_response.body.include?('Primary source text.')]).to eq([200, true, true])
+  end
 end

@@ -137,4 +137,43 @@ RSpec.describe Study::Diagnostic do
       [true, 'gap_filling', 50]
     )
   end
+
+  it 'omits source_excerpt from maths_problem schema and clears any returned excerpt' do
+    captured = nil
+    allow(llm_provider).to receive(:complete_json) do |**args|
+      captured = args
+      LLM::Response.new(
+        data: { 'problem_expression' => '1/2 + 1/4', 'prompt_markdown' => 'Add 1/2 and 1/4.',
+                'source_excerpt' => 'Second problem: Add 1/3 and 1/6.' },
+        model: 'gemini', provider: 'gemini', text: '{}', usage: {}
+      )
+    end
+    step = { 'concept_id' => 'n2', 'turn_kind' => 'maths_problem' }
+    turn = Study::DiagnosticTurnBuilder.new(store:, provider: llm_provider).build(
+      mod: maths_mod, step:, concept_map: maths_map
+    )
+
+    expect([captured[:schema]['properties'].key?('source_excerpt'),
+            captured[:messages].first[:content].include?('ONLY this single problem'),
+            turn['source_excerpt']]).to eq([false, true, ''])
+  end
+
+  it 'keeps source_excerpt on humanities source_analysis diagnostic turns' do
+    captured = nil
+    allow(llm_provider).to receive(:complete_json) do |**args|
+      captured = args
+      LLM::Response.new(
+        data: { 'prompt_markdown' => 'What does this show?', 'source_excerpt' => 'Charter 1642.' },
+        model: 'gemini', provider: 'gemini', text: '{}', usage: {}
+      )
+    end
+    hum_mod = maths_mod.merge('domain' => 'humanities')
+    step = { 'concept_id' => 'n1', 'turn_kind' => 'source_analysis' }
+    turn = Study::DiagnosticTurnBuilder.new(store:, provider: llm_provider).build(
+      mod: hum_mod, step:, concept_map: maths_map
+    )
+
+    expect([captured[:schema]['properties'].key?('source_excerpt'),
+            turn['source_excerpt']]).to eq([true, 'Charter 1642.'])
+  end
 end

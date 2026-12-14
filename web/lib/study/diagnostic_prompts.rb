@@ -14,6 +14,10 @@ module Study
       'type' => 'object'
     }.freeze
 
+    MATHS_QUESTION_SCHEMA = QUESTION_SCHEMA.merge(
+      'properties' => QUESTION_SCHEMA['properties'].except('source_excerpt')
+    ).freeze
+
     EVAL_SCHEMA = {
       'properties' => {
         'demonstrated_concept_ids' => { 'items' => { 'type' => 'string' }, 'type' => 'array' },
@@ -29,6 +33,10 @@ module Study
     }.freeze
 
     class << self
+      def question_schema(domain:, turn_kind:)
+        domain == 'maths' || turn_kind == 'maths_problem' ? MATHS_QUESTION_SCHEMA : QUESTION_SCHEMA
+      end
+
       def question_system(domain:, turn_kind:)
         "You are a warm, encouraging Year 7 #{domain} tutor running a Diagnostic step " \
           "(#{turn_kind}). Never include model answers or grading rubrics in the prompt. " \
@@ -36,13 +44,11 @@ module Study
       end
 
       def question_user_prompt(domain:, step:, node:, concept_map:, bundle:)
-        [
-          "Turn kind: #{step['turn_kind']}",
-          node ? "Target node: #{node['concept_id']} — #{node['title']} (#{node['summary']})" : nil,
-          "Core node titles: #{core_titles(concept_map)}",
-          turn_instructions(domain, step['turn_kind'], concept_map, node),
-          bundle_context(bundle)
-        ].compact.join("\n\n")
+        ["Turn kind: #{step['turn_kind']}",
+         node ? "Target node: #{node['concept_id']} — #{node['title']} (#{node['summary']})" : nil,
+         "Core node titles: #{core_titles(concept_map)}",
+         turn_instructions(domain, step['turn_kind'], concept_map, node),
+         bundle_context(bundle)].compact.join("\n\n")
       end
 
       def eval_system(domain:, phase_label: 'Diagnostic')
@@ -73,20 +79,16 @@ module Study
       end
 
       private def core_titles(concept_map)
-        Array(concept_map['nodes'])
-          .reject { |n| n['tier'] == 'enrichment' }
-          .map { |n| "#{n['concept_id']}: #{n['title']}" }
-          .join(', ')
+        Array(concept_map['nodes']).reject { |n| n['tier'] == 'enrichment' }
+                                   .map { |n| "#{n['concept_id']}: #{n['title']}" }.join(', ')
       end
 
       private def turn_instructions(domain, turn_kind, concept_map, node)
         return source_analysis_hint if turn_kind == 'source_analysis'
-        if domain == 'maths' && turn_kind == 'maths_problem'
-          return maths_problem_hint(concept_map, node)
-        end
-        if turn_kind == 'conceptual_why'
-          return 'Ask a brief conceptual "why" question (1-2 sentences).'
-        end
+        return maths_problem_hint(concept_map, node) if domain == 'maths' &&
+                                                        turn_kind == 'maths_problem'
+        return 'Ask a brief conceptual "why" question (1-2 sentences).' if
+          turn_kind == 'conceptual_why'
 
         'Ask an open-ended recall question inviting the student to share what they remember.'
       end
@@ -97,12 +99,13 @@ module Study
       end
 
       private def maths_problem_hint(concept_map, node)
-        related = Array(concept_map['worksheet_problems']).select do |p|
-          node && p['concept_id'].to_s == node['concept_id'].to_s
-        end
-        examples = related.map { |p| p['prompt'] }.join('; ')
+        examples = Array(concept_map['worksheet_problems'])
+                   .select { |p| node && p['concept_id'].to_s == node['concept_id'].to_s }
+                   .map { |p| p['prompt'] }.join('; ')
         'Create ONE isomorphic problem variant with DIFFERENT numbers (never copy verbatim: ' \
-          "#{examples}). Set problem_expression to a valid arithmetic expression."
+          "#{examples}). Present ONLY this single problem in prompt_markdown — do not include " \
+          'a second problem or repeat the original worksheet problem. Set problem_expression ' \
+          'to a valid arithmetic expression.'
       end
 
       private def bundle_context(bundle)
@@ -110,7 +113,6 @@ module Study
         assets = Array(bundle[:assets]).join(', ')
         "Material excerpts:\n#{excerpts}\nAvailable asset_keys: #{assets}"
       end
-
       private def collect_source_notes(concept_map, node)
         Array(concept_map['source_notes']) + Array(node&.dig('source_notes'))
       end

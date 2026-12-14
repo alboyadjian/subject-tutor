@@ -28,6 +28,10 @@ module Study
       'type' => 'object'
     }.freeze
 
+    MATHS_QUESTION_SCHEMA = QUESTION_SCHEMA.merge(
+      'properties' => QUESTION_SCHEMA['properties'].except('source_excerpt')
+    ).freeze
+
     HINT_SCHEMA = {
       'properties' => { 'hint_markdown' => { 'type' => 'string' } },
       'required' => %w[hint_markdown],
@@ -35,6 +39,10 @@ module Study
     }.freeze
 
     class << self
+      def question_schema(domain:)
+        domain == 'maths' ? MATHS_QUESTION_SCHEMA : QUESTION_SCHEMA
+      end
+
       def system(domain:, substage:)
         "You are a warm, encouraging Year 7 #{domain} tutor in the Gap-filling phase " \
           "(#{substage}). Use short sentences an 11-year-old can follow, and $...$ for maths. " \

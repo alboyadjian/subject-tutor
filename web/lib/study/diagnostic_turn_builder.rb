@@ -19,19 +19,20 @@ module Study
       prompt = PromptGuard.sanitize_prompt(
         data['prompt_markdown'], concept_map:, fallback_node: node
       )
-      assemble_turn_hash(step:, node:, data:, prompt:, bundle:)
+      turn = assemble_turn_hash(step:, node:, data:, prompt:, bundle:)
+      turn['source_excerpt'] = '' if maths_turn?(mod, step)
+      turn
     end
 
     private def generate_question_json(mod:, step:, node:, concept_map:, bundle:)
-      system = DiagnosticPrompts.question_system(
-        domain: mod['domain'], turn_kind: step['turn_kind']
-      )
+      domain = mod['domain']
+      turn_kind = step['turn_kind']
+      system = DiagnosticPrompts.question_system(domain:, turn_kind:)
       content = DiagnosticPrompts.question_user_prompt(
-        domain: mod['domain'], step:, node:, concept_map:, bundle:
+        domain:, step:, node:, concept_map:, bundle:
       )
-      @provider.complete_json(
-        system:, messages: [{ role: 'user', content: }], schema: DiagnosticPrompts::QUESTION_SCHEMA
-      ).data
+      schema = DiagnosticPrompts.question_schema(domain:, turn_kind:)
+      @provider.complete_json(system:, messages: [{ role: 'user', content: }], schema:).data
     end
 
     private def assemble_turn_hash(step:, node:, data:, prompt:, bundle:)
@@ -55,6 +56,10 @@ module Study
       [expr, data['require_mixed'] == true]
     rescue Maths::ParseError
       ['1/2 + 1/4', false]
+    end
+
+    private def maths_turn?(mod, step)
+      mod['domain'] == 'maths' || step['turn_kind'] == 'maths_problem'
     end
 
     private def find_node(concept_map, concept_id)

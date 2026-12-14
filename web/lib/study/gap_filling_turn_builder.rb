@@ -65,7 +65,7 @@ module Study
       excerpts = mod['domain'] == 'maths' ? [] : bundle_excerpts(mod)
       content = GapFillingPrompts.question_prompt(domain: mod['domain'], step:, node:,
                                                   concept_map:, excerpts:)
-      data = ask(mod, step, content, GapFillingPrompts::QUESTION_SCHEMA)
+      data = ask(mod, step, content, GapFillingPrompts.question_schema(domain: mod['domain']))
       question_hash(mod, step, data, concept_map, node)
     end
 
@@ -77,7 +77,7 @@ module Study
       expression = mod['domain'] == 'maths' && canonical_for(data['problem_expression'])
       { 'problem_expression' => expression ? data['problem_expression'].strip : nil,
         'prompt_markdown' => prompt, 'require_mixed' => data['require_mixed'] == true,
-        'source_excerpt' => data['source_excerpt'].to_s }
+        'source_excerpt' => mod['domain'] == 'maths' ? '' : data['source_excerpt'].to_s }
     end
 
     private def ask(mod, step, content, schema)
