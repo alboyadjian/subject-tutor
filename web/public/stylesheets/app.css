@@ -410,6 +410,36 @@ th {
   font-size: 0.9rem;
 }
 
+.source-notes-panel {
+  background: #fef9c3;
+  border: 1px solid #fde047;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.source-notes-panel-title {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.source-notes-panel-hint {
+  margin: 0 0 0.5rem;
+  color: #475569;
+  font-size: 0.88rem;
+}
+
+.source-notes-list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.source-notes-list li + li {
+  margin-top: 0.25rem;
+}
+
 .hidden {
   display: none !important;
 }

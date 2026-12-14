@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'ingestion/source_note_sanitizer'
+
 module ModuleActionHelpers
   def handle_presign_upload
     require_signed_in!
@@ -77,7 +79,7 @@ module ModuleActionHelpers
     @concept_map = ConceptMap.new(store: app_store).find(@mod['module_id'])
     redirect "/modules/#{@mod['module_id']}" unless @concept_map
 
-    @nodes_by_id = @concept_map['nodes'].to_h { |n| [n['concept_id'], n] }
+    assign_map_view_state(@mod)
     @page_title = "Concept Map: #{@mod['title']} — Subject Tutor"
     erb :'modules/map', layout: :layout
   end
@@ -104,7 +106,14 @@ module ModuleActionHelpers
   def render_map_error(mod, message)
     @mod = mod
     @concept_map = ConceptMap.new(store: app_store).find(mod['module_id'])
-    @nodes_by_id = (@concept_map['nodes'] || []).to_h { |n| [n['concept_id'], n] }
+    assign_map_view_state(mod)
     render_validation_error(:'modules/map', message)
+  end
+
+  def assign_map_view_state(mod)
+    @material_filenames = Ingestion::SourceNoteSanitizer.filenames_for_map(
+      store: app_store, module_id: mod['module_id'], concept_map: @concept_map
+    )
+    @nodes_by_id = (@concept_map['nodes'] || []).to_h { |n| [n['concept_id'], n] }
   end
 end

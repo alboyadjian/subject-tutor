@@ -13,10 +13,24 @@
     </p>
   <% end %>
 
-  <% Array(@concept_map['source_notes']).each do |note| %>
-    <div class="source-note">
-      <strong>Source note:</strong> <%= escape_html(note) %>
-    </div>
+  <% top_notes = Array(@concept_map['source_notes']) %>
+  <% has_source_notes = !top_notes.empty? || Array(@concept_map['nodes']).any? { |n| !Array(n['source_notes']).empty? } %>
+  <% if has_source_notes %>
+    <aside class="source-notes-panel" aria-label="Source notes">
+      <p class="source-notes-panel-title">Heads-up about your uploaded materials (no action needed)</p>
+      <p class="source-notes-panel-hint">
+        We noticed a possible typo or contradiction in your class materials. You don't need to fix
+        anything — start the Diagnostic whenever you're ready, and you won't be penalized if your
+        answer matches what the handout says.
+      </p>
+      <% unless top_notes.empty? %>
+        <ul class="source-notes-list feedback-item-source-notes">
+          <% top_notes.each do |note| %>
+            <li><strong>Source note:</strong> <%= escape_html(format_source_note(note)) %></li>
+          <% end %>
+        </ul>
+      <% end %>
+    </aside>
   <% end %>
 
   <% outgoing = @concept_map['edges'].each_with_object(Hash.new { |h, k| h[k] = [] }) { |e, m| m[e['to']] << e['from'] } %>
@@ -50,7 +64,7 @@
             <p class="prereq-pill">Builds on: <%= escape_html(prereqs.join(', ')) %></p>
           <% end %>
           <% Array(node['source_notes']).each do |sn| %>
-            <p class="source-note"><strong>Source note:</strong> <%= escape_html(sn) %></p>
+            <p class="source-note"><strong>Source note:</strong> <%= escape_html(format_source_note(sn)) %></p>
           <% end %>
         </div>
       </label>
@@ -72,6 +86,9 @@
             <strong><%= escape_html(node['title']) %></strong>
             <span class="badge"><%= escape_html(node['kind']) %></span>
             <p class="muted"><%= escape_html(node['summary']) %></p>
+            <% Array(node['source_notes']).each do |sn| %>
+              <p class="source-note"><strong>Source note:</strong> <%= escape_html(format_source_note(sn)) %></p>
+            <% end %>
           </div>
         </label>
       <% end %>

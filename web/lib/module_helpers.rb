@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'ingestion/source_note_sanitizer'
 require_relative 'ingestion/unit_checkpoint'
 
 module ModuleHelpers
@@ -12,6 +13,10 @@ module ModuleHelpers
 
   def stage_label(stage) = STAGE_LABELS.fetch(stage.to_s, stage.to_s)
   def material_status_label(mat) = Ingestion::UnitCheckpoint.status_badge(mat)
+
+  def format_source_note(note)
+    Ingestion::SourceNoteSanitizer.replace_material_ids(note, @material_filenames)
+  end
 
   def load_dashboard_state
     @subjects = Subject.new(store: app_store).list(current_account_id)
@@ -38,9 +43,8 @@ module ModuleHelpers
 
   def handle_subject_create
     require_signed_in!
-    Subject.new(store: app_store).create!(
-      account_id: current_account_id, domain: params['domain'], title: params['title']
-    )
+    Subject.new(store: app_store).create!(account_id: current_account_id, domain: params['domain'],
+                                          title: params['title'])
     redirect '/'
   rescue Subject::ValidationError => e
     load_dashboard_state
