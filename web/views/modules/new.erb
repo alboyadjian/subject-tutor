@@ -1,0 +1,34 @@
+<section class="card">
+  <h1 class="feedback-item-heading">New Learning Module</h1>
+  <% if @flash_error %>
+    <p class="alert alert-error feedback-item-error" role="alert">
+      <%= escape_html(@flash_error) %>
+    </p>
+  <% end %>
+
+  <% if @subjects.empty? %>
+    <p>Create a <strong>Subject</strong> on your <a href="/">Dashboard</a> first.</p>
+  <% else %>
+    <form method="post" action="/modules" class="settings-form">
+      <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+      <label for="module-subject">Subject</label>
+      <select id="module-subject" name="subject_id">
+        <% @subjects.each do |sub| %>
+          <option
+            value="<%= escape_html(sub['subject_id']) %>"
+            <%= 'selected' if sub['subject_id'] == @selected_subject_id %>>
+            <%= escape_html(sub['title']) %> (<%= escape_html(sub['domain']) %>)
+          </option>
+        <% end %>
+      </select>
+      <label for="module-title">Topic / Module title</label>
+      <input
+        id="module-title"
+        name="title"
+        type="text"
+        required
+        placeholder="e.g. Fractions & Mixed Numbers">
+      <button type="submit" class="btn">Create Module</button>
+    </form>
+  <% end %>
+</section>

@@ -118,5 +118,16 @@ RSpec.describe SubjectTutor::AwsHandler do
 
       expect(received_ip).to eq('203.0.113.42')
     end
+
+    it 'dispatches internal async job_type events to Jobs::Runner.execute_event' do
+      allow(Jobs::Runner).to receive(:execute_event).and_return(true)
+
+      response = described_class.process(
+        context: nil,
+        event: { 'job_type' => 'ingest_module', 'payload' => { 'module_id' => 'm1' } }
+      )
+
+      expect(response).to eq('job_type' => 'ingest_module', 'ok' => true)
+    end
   end
 end

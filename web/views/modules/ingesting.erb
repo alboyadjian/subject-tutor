@@ -1,0 +1,20 @@
+<section
+  class="card"
+  data-ingesting-poll
+  data-status-url="/modules/<%= escape_html(@mod['module_id']) %>/status">
+  <header class="feedback-item-module-header">
+    <h1 class="feedback-item-heading">Preparing <%= escape_html(@mod['title']) %></h1>
+  </header>
+  <p>
+    Reading your uploaded <strong>Materials</strong> and building your
+    <strong>Concept map</strong>. This page updates automatically.
+  </p>
+  <p class="muted" id="ingest-poll-status" role="status" aria-live="polite">
+    Checking progress…
+  </p>
+  <p>
+    <a class="btn btn-secondary" href="/modules/<%= escape_html(@mod['module_id']) %>">
+      Refresh now
+    </a>
+  </p>
+</section>

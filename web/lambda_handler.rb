@@ -7,6 +7,7 @@ require 'bundler/setup'
 
 require_relative 'lib/config'
 require_relative 'lib/http_api_event'
+require_relative 'lib/jobs/runner'
 require_relative 'services/secrets'
 
 Secrets.load! unless Config.local_mode?
@@ -21,8 +22,12 @@ module SubjectTutor
     class << self
       def process(event:, **_lambda_metadata)
         normalized_event = stringify_keys(event)
-        status, headers, body = App.call(HttpApiEvent.to_rack_env(normalized_event))
+        if normalized_event['job_type']
+          Jobs::Runner.execute_event(normalized_event)
+          return { 'job_type' => normalized_event['job_type'], 'ok' => true }
+        end
 
+        status, headers, body = App.call(HttpApiEvent.to_rack_env(normalized_event))
         build_response(status, headers, collect_body(body))
       end
 

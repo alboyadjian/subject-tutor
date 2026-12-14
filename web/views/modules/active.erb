@@ -1,0 +1,13 @@
+<section class="card">
+  <header class="feedback-item-module-header">
+    <h1 class="feedback-item-heading"><%= escape_html(@mod['title']) %></h1>
+    <p class="muted">
+      Current stage: <span class="badge"><%= escape_html(stage_label(@mod['stage'])) %></span>
+    </p>
+  </header>
+  <p>
+    Your <strong>Concept map</strong> and <strong>Materials</strong> are frozen
+    and ready for <strong><%= escape_html(stage_label(@mod['stage'])) %></strong>.
+  </p>
+  <p><a class="btn btn-secondary" href="/">Back to Dashboard</a></p>
+</section>

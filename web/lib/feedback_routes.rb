@@ -44,6 +44,13 @@ module FeedbackRoutes
     def honeypot_filled?(payload)
       !payload['website'].to_s.strip.empty?
     end
+
+    def render_error_page(page_title, heading, message)
+      @page_title = page_title
+      @error_title = heading
+      @error_message = message
+      erb :error, layout: :layout
+    end
   end
 
   def self.registered(app)

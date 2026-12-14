@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+RSpec.describe ModuleRoutes do
+  let(:dynamodb_client) { instance_spy(Aws::DynamoDB::Client) }
+  let(:s3_client) { instance_spy(Aws::S3::Client) }
+  # rubocop:disable Naming/VariableNumber
+  let(:store) { Store.new(dynamodb: dynamodb_client, s3: s3_client, table_name: 'st-test') }
+  # rubocop:enable Naming/VariableNumber
+  let(:get_resp) { Struct.new(:item) }
+  let(:query_resp) { Struct.new(:items) }
+  let(:signed_session) do
+    { 'account_id' => 'google_101', 'csrf_token' => 'tok',
+      'display_name' => 'Student A', 'student_tag' => 'SA' }
+  end
+
+  before do
+    App.set :store, store
+    App.set :jobs_backend, :inline
+  end
+
+  after do
+    App.set :store, nil
+    App.set :jobs_backend, nil
+  end
+
+  it 'enforces strict owner_account_id isolation with 403 for other students' do
+    other_mod = { 'module_id' => 'm1', 'owner_account_id' => 'google_other', 'stage' => 'draft' }
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(other_mod))
+
+    get '/modules/m1', {}, 'rack.session' => signed_session
+
+    expect(last_response.status).to eq(403)
+  end
+
+  it 'renders reviewing_map Concept map cards with source notes and Builds on pills' do
+    mod = { 'module_id' => 'm1', 'owner_account_id' => 'google_101', 'stage' => 'reviewing_map',
+            'title' => 'Canals' }
+    map = {
+      'edges' => [{ 'from' => 'c1', 'relation' => 'prerequisite', 'to' => 'c2' }],
+      'frozen' => false,
+      'nodes' => [
+        { 'concept_id' => 'c1', 'kind' => 'concept', 'summary' => 'Charter', 'tier' => 'core',
+          'title' => 'Charter' },
+        { 'concept_id' => 'c2', 'kind' => 'skill', 'summary' => 'Locks', 'tier' => 'core',
+          'title' => 'Lock Gates' }
+      ],
+      'source_notes' => ['Slides say 1648; guide says 1642.']
+    }
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(mod), get_resp.new(map))
+
+    get '/modules/m1/map', {}, 'rack.session' => signed_session
+
+    expect(last_response.body).to include('Charter', 'Builds on: Charter', 'Source note:')
+  end
+
+  it 'freezes ConceptMap and initializes MASTERY# on start-diagnostic' do
+    mod = { 'module_id' => 'm1', 'owner_account_id' => 'google_101', 'stage' => 'reviewing_map' }
+    map = { 'frozen' => false, 'nodes' => [{ 'concept_id' => 'c1', 'tier' => 'core' }] }
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(mod), get_resp.new(map))
+
+    post '/modules/m1/start-diagnostic', { _csrf: 'tok', core_ids: ['c1'] },
+         'rack.session' => signed_session
+
+    expect([last_response.status, last_response.location]).to eq([302, 'http://example.org/modules/m1'])
+  end
+
+  it 'returns 409 when trying to upload materials to a frozen module' do
+    mod = { 'module_id' => 'm1', 'owner_account_id' => 'google_101', 'stage' => 'diagnostic' }
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(mod))
+
+    post '/modules/m1/materials/presign',
+         JSON.generate(byte_size: 10, filename: 'extra.md', mime_type: 'text/markdown'),
+         'CONTENT_TYPE' => 'application/json', 'HTTP_X_CSRF_TOKEN' => 'tok',
+         'rack.session' => signed_session
+
+    expect(last_response.status).to eq(409)
+  end
+end

@@ -1,0 +1,69 @@
+<section class="card">
+  <header class="feedback-item-module-header">
+    <h1 class="feedback-item-heading"><%= escape_html(@mod['title']) %></h1>
+    <p class="muted">
+      <span class="badge"><%= escape_html(@mod['domain']) %></span>
+      <span class="badge"><%= escape_html(stage_label(@mod['stage'])) %></span>
+    </p>
+  </header>
+
+  <% if @mod['stage'] == 'ingest_failed' %>
+    <p class="alert alert-error feedback-item-error" role="alert">
+      Preparing your materials ran into a problem:
+      <%= escape_html(@mod['ingest_error'] || 'Please try again.') %>
+    </p>
+  <% end %>
+  <% if @flash_error %>
+    <p class="alert alert-error feedback-item-error" role="alert">
+      <%= escape_html(@flash_error) %>
+    </p>
+  <% end %>
+
+  <h2>1. Upload Class Materials</h2>
+  <p class="muted">
+    Add study guides (<code>.md</code>, <code>.txt</code>), slide decks (<code>.pptx</code>),
+    or worksheets (<code>.pdf</code>). Files upload straight to private storage.
+  </p>
+
+  <form
+    id="material-upload-form"
+    class="settings-form"
+    data-module-id="<%= escape_html(@mod['module_id']) %>"
+    data-csrf="<%= escape_html(csrf_token) %>">
+    <label for="material-file-input">Choose files</label>
+    <input
+      id="material-file-input"
+      type="file"
+      multiple
+      accept=".md,.txt,.pdf,.pptx">
+    <button type="submit" class="btn">Upload Selected Files</button>
+    <p id="upload-status" class="muted" role="status" aria-live="polite"></p>
+  </form>
+
+  <h2>2. Or Paste Study Notes</h2>
+  <form method="post" action="/modules/<%= escape_html(@mod['module_id']) %>/notes" class="settings-form">
+    <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+    <label for="note-title">Note title</label>
+    <input id="note-title" name="title" type="text" placeholder="Class summary">
+    <label for="note-content">Notes</label>
+    <textarea id="note-content" name="content" rows="4" required></textarea>
+    <button type="submit" class="btn btn-secondary">Save Notes</button>
+  </form>
+
+  <h2>Uploaded Materials (<%= @materials.size %>)</h2>
+  <ul class="module-list" id="uploaded-materials-list">
+    <% @materials.each do |mat| %>
+      <li class="module-item">
+        <span><%= escape_html(mat['filename']) %></span>
+        <span class="badge"><%= escape_html(mat['ingestion_status']) %></span>
+      </li>
+    <% end %>
+  </ul>
+
+  <% unless @materials.empty? %>
+    <form method="post" action="/modules/<%= escape_html(@mod['module_id']) %>/ingest">
+      <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+      <button type="submit" class="btn">Prepare Concept Map</button>
+    </form>
+  <% end %>
+</section>

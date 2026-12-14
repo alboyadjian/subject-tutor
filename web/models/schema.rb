@@ -29,6 +29,7 @@ module Schema
     def usage_sk(date_str) = "USAGE##{date_str}"
     def module_pk(module_id) = "MODULE##{module_id}"
     def module_meta_sk = 'META'
+    def module_gsi1sk(subject_id, created_at) = "SUBJECT##{subject_id}#MODULE##{created_at}"
     def material_sk(material_id) = "MATERIAL##{material_id}"
     def concept_map_sk(version = 'v1') = "CONCEPT_MAP##{version}"
     def mastery_sk(concept_id) = "MASTERY##{concept_id}"
@@ -43,6 +44,19 @@ module Schema
     end
 
     def s3_student_prefix(account_id) = "students/#{account_id}/"
+
+    def s3_raw_material_key(account_id, module_id, material_id, filename)
+      "#{s3_student_prefix(account_id)}modules/#{module_id}/raw/#{material_id}/#{filename}"
+    end
+
+    def s3_normalized_bundle_key(account_id, module_id, material_id)
+      "#{s3_student_prefix(account_id)}modules/#{module_id}/normalized/#{material_id}/bundle.json"
+    end
+
+    def s3_normalized_asset_key(account_id, module_id, material_id, filename)
+      prefix = s3_student_prefix(account_id)
+      "#{prefix}modules/#{module_id}/normalized/#{material_id}/assets/#{filename}"
+    end
 
     def assert_no_pii!(payload, path: '$')
       PiiGuard.check_payload!(payload, path:)

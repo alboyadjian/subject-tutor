@@ -1,0 +1,90 @@
+<section class="card">
+  <header class="feedback-item-module-header">
+    <h1 class="feedback-item-heading"><%= escape_html(@mod['title']) %> — Concept Map</h1>
+    <p class="muted">
+      Review what you need to learn. Core topics are required; extra topics are
+      optional enrichment.
+    </p>
+  </header>
+
+  <% if @flash_error %>
+    <p class="alert alert-error feedback-item-error" role="alert">
+      <%= escape_html(@flash_error) %>
+    </p>
+  <% end %>
+
+  <% Array(@concept_map['source_notes']).each do |note| %>
+    <div class="source-note">
+      <strong>Source note:</strong> <%= escape_html(note) %>
+    </div>
+  <% end %>
+
+  <% outgoing = @concept_map['edges'].each_with_object(Hash.new { |h, k| h[k] = [] }) { |e, m| m[e['to']] << e['from'] } %>
+
+  <% is_frozen = @concept_map['frozen'] %>
+  <% if is_frozen %>
+    <p class="alert alert-success" role="status">
+      This Concept map is frozen for your active study session.
+    </p>
+  <% end %>
+
+  <form method="post" action="/modules/<%= escape_html(@mod['module_id']) %>/start-diagnostic">
+    <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+
+    <h2>Core concepts &amp; skills</h2>
+    <% core_nodes = @concept_map['nodes'].select { |n| n['tier'] != 'enrichment' } %>
+    <% core_nodes.each do |node| %>
+      <label class="concept-card feedback-item-concept-node">
+        <input
+          type="checkbox"
+          name="core_ids[]"
+          value="<%= escape_html(node['concept_id']) %>"
+          <%= 'disabled' if is_frozen %>
+          checked>
+        <div>
+          <strong><%= escape_html(node['title']) %></strong>
+          <span class="badge"><%= escape_html(node['kind']) %></span>
+          <p class="muted"><%= escape_html(node['summary']) %></p>
+          <% prereqs = outgoing[node['concept_id']].filter_map { |id| @nodes_by_id[id]&.dig('title') } %>
+          <% unless prereqs.empty? %>
+            <p class="prereq-pill">Builds on: <%= escape_html(prereqs.join(', ')) %></p>
+          <% end %>
+          <% Array(node['source_notes']).each do |sn| %>
+            <p class="source-note"><strong>Source note:</strong> <%= escape_html(sn) %></p>
+          <% end %>
+        </div>
+      </label>
+    <% end %>
+
+    <h2>Extra / Enrichment topics</h2>
+    <% extra_nodes = @concept_map['nodes'].select { |n| n['tier'] == 'enrichment' } %>
+    <% if extra_nodes.empty? %>
+      <p class="muted">No optional enrichment topics were separated for this module.</p>
+    <% else %>
+      <% extra_nodes.each do |node| %>
+        <label class="concept-card feedback-item-concept-node">
+          <input
+            type="checkbox"
+            name="core_ids[]"
+            <%= 'disabled' if is_frozen %>
+            value="<%= escape_html(node['concept_id']) %>">
+          <div>
+            <strong><%= escape_html(node['title']) %></strong>
+            <span class="badge"><%= escape_html(node['kind']) %></span>
+            <p class="muted"><%= escape_html(node['summary']) %></p>
+          </div>
+        </label>
+      <% end %>
+    <% end %>
+
+    <% if is_frozen %>
+      <p>
+        <a class="btn btn-secondary" href="/modules/<%= escape_html(@mod['module_id']) %>">
+          Back to Module
+        </a>
+      </p>
+    <% else %>
+      <button type="submit" class="btn">Start Diagnostic</button>
+    <% end %>
+  </form>
+</section>

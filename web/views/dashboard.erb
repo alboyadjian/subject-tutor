@@ -1,0 +1,72 @@
+<section class="card">
+  <div class="dashboard-header">
+    <h1 class="feedback-item-heading">Your Study Dashboard</h1>
+    <% unless @subjects.empty? %>
+      <a class="btn" href="/modules/new">New Learning Module</a>
+    <% end %>
+  </div>
+
+  <% if @flash_error %>
+    <p class="alert alert-error feedback-item-error" role="alert">
+      <%= escape_html(@flash_error) %>
+    </p>
+  <% end %>
+
+  <% if @subjects.empty? %>
+    <p class="muted">
+      Add your first school <strong>Subject</strong> below to start a
+      <strong>Learning module</strong>.
+    </p>
+  <% else %>
+    <% @subjects.each do |subject| %>
+      <section class="subject-group">
+        <h2>
+          <%= escape_html(subject['title']) %>
+          <span class="badge"><%= escape_html(subject['domain']) %></span>
+        </h2>
+        <% mods = @modules_by_subject[subject['subject_id']] || [] %>
+        <% if mods.empty? %>
+          <p class="muted">
+            No modules yet.
+            <a href="/modules/new?subject_id=<%= escape_html(subject['subject_id']) %>">
+              Create one
+            </a>
+          </p>
+        <% else %>
+          <ul class="module-list">
+            <% mods.each do |mod| %>
+              <li class="module-item">
+                <div>
+                  <a href="/modules/<%= escape_html(mod['module_id']) %>">
+                    <strong><%= escape_html(mod['title']) %></strong>
+                  </a>
+                  <span class="badge"><%= escape_html(stage_label(mod['stage'])) %></span>
+                </div>
+                <% if mod['diagnostic_score'] || mod['best_capstone_score'] %>
+                  <span class="muted">
+                    Diagnostic: <%= escape_html(mod['diagnostic_score'] || '—') %>
+                    → Capstone: <%= escape_html(mod['best_capstone_score'] || '—') %>
+                  </span>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </section>
+    <% end %>
+  <% end %>
+
+  <hr class="divider">
+  <h2>Add a Subject</h2>
+  <form method="post" action="/subjects" class="settings-form">
+    <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+    <label for="subject-title">Subject name</label>
+    <input id="subject-title" name="title" type="text" required placeholder="e.g. History or Maths">
+    <label for="subject-domain">Subject type</label>
+    <select id="subject-domain" name="domain">
+      <option value="humanities">Humanities (History, Geography, English)</option>
+      <option value="maths">Maths</option>
+    </select>
+    <button type="submit" class="btn">Add Subject</button>
+  </form>
+</section>
