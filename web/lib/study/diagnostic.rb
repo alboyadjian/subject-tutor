@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require_relative '../llm/resolver'
 require_relative '../../models/concept_map'
 require_relative '../../models/learning_module'
 require_relative '../../models/study_session'
@@ -11,11 +10,14 @@ require_relative 'diagnostic_planner'
 require_relative 'diagnostic_scorer'
 require_relative 'diagnostic_turn_builder'
 require_relative 'errors'
+require_relative 'provider_resolution'
 
 module Study
   # Orchestrates the adaptive Diagnostic loop and persists active Turn Card
   # state in `StudySession` (`TURN#active`) for mid-session resume.
   class Diagnostic
+    include ProviderResolution
+
     class ConflictError < Study::ConflictError; end
 
     def initialize(store:, llm_provider: nil, transport: nil)
@@ -122,20 +124,11 @@ module Study
     end
 
     private def hydrate_urls(session, account_id:)
-      loader = BundleLoader.new(store: @store)
-      keys = Array(session.dig('current_turn', 'asset_keys'))
-      urls = keys.filter_map { |k| loader.presign_asset_url(k, account_id:) }
-      session.merge('current_turn' => session['current_turn'].merge('asset_urls' => urls))
+      BundleLoader.new(store: @store).hydrate_turn_urls(session, account_id:)
     end
 
     private def turn_builder(account_id)
       DiagnosticTurnBuilder.new(store: @store, provider: resolve_provider(account_id))
-    end
-
-    private def resolve_provider(account_id)
-      @llm_provider || LLM::Resolver.for_student(
-        account_id, operation: :study_turn, store: @store, transport: @transport
-      )
     end
   end
 end

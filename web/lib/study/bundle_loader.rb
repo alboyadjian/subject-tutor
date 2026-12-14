@@ -29,6 +29,15 @@ module Study
       )
     end
 
+    # Returns `session` with fresh presigned URLs for the current turn's
+    # `asset_keys` in `asset_urls`. The URLs expire after 15 minutes, so they're
+    # added on every read and never saved to `TURN#active`.
+    def hydrate_turn_urls(session, account_id:)
+      keys = Array(session.dig('current_turn', 'asset_keys'))
+      urls = keys.filter_map { |k| presign_asset_url(k, account_id:) }
+      session.merge('current_turn' => session['current_turn'].merge('asset_urls' => urls))
+    end
+
     private def read_bundle(mat)
       bundle_key = mat['bundle_s3_key'].to_s
       return nil if bundle_key.empty?
