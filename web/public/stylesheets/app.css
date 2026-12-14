@@ -272,3 +272,62 @@ th {
 .feedback-status--error {
   color: #b91c1c;
 }
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+  max-width: 460px;
+}
+
+.settings-form label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.settings-form input,
+.settings-form select {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.byok-active,
+.usage-summary,
+.quota-banner {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  margin: 0.85rem 0;
+}
+
+.alert {
+  border-radius: 6px;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.92rem;
+}
+
+.alert-success {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.alert-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.btn-danger {
+  background: #dc2626;
+}
+
+.btn-secondary {
+  background: #475569;
+}

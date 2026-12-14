@@ -1,0 +1,82 @@
+<section class="card">
+  <h1 class="feedback-item-heading">Settings</h1>
+
+  <% if @flash_notice %>
+    <p class="alert alert-success" role="status"><%= escape_html(@flash_notice) %></p>
+  <% end %>
+  <% if @flash_error %>
+    <p class="alert alert-error feedback-item-error" role="alert">
+      <%= escape_html(@flash_error) %>
+    </p>
+  <% end %>
+
+  <h2>Parent AI Key (BYOK)</h2>
+  <p class="muted">
+    By default, Subject Tutor uses the shared school Gemini tutor with daily
+    limits. Parents can add their own API key here so sessions use their
+    account instead.
+  </p>
+
+  <% if @byok_status %>
+    <div class="byok-active">
+      <p>
+        <strong>Active key:</strong>
+        <code><%= escape_html(@byok_status[:provider]) %></code>
+        (<code data-feedback-redact><%= escape_html(@byok_status[:key_hint]) %></code>)
+        <% if @byok_status[:model_override] %>
+          · Model <code><%= escape_html(@byok_status[:model_override]) %></code>
+        <% end %>
+      </p>
+      <p class="muted">
+        Verified at <%= escape_html(@byok_status[:verified_at]) %> · Shared daily
+        limits are bypassed while this key is active.
+      </p>
+      <form method="post" action="/settings/byok">
+        <input type="hidden" name="_method" value="DELETE">
+        <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+        <button type="submit" class="btn btn-danger">Remove Key</button>
+      </form>
+    </div>
+  <% else %>
+    <div class="usage-summary">
+      <p>
+        <strong>Today's shared-tutor usage:</strong>
+        <%= escape_html(@usage[:study_turns]) %> /
+        <%= escape_html(@student_limits[:study_turns]) %> study turns ·
+        <%= escape_html(@usage[:ingestions]) %> /
+        <%= escape_html(@student_limits[:ingestions]) %> uploads
+      </p>
+    </div>
+  <% end %>
+
+  <form method="post" action="/settings/byok" class="settings-form">
+    <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+
+    <label for="byok-provider">AI Provider</label>
+    <select id="byok-provider" name="provider">
+      <option value="gemini">Google Gemini</option>
+      <option value="openai">OpenAI</option>
+      <option value="anthropic">Anthropic</option>
+    </select>
+
+    <label for="byok-api-key">API Key</label>
+    <input
+      id="byok-api-key"
+      name="api_key"
+      type="password"
+      autocomplete="off"
+      data-feedback-redact
+      required
+      placeholder="Paste parent API key">
+
+    <label for="byok-model-override">Model override (optional)</label>
+    <input
+      id="byok-model-override"
+      name="model_override"
+      type="text"
+      autocomplete="off"
+      placeholder="Leave blank for provider default">
+
+    <button type="submit" class="btn">Verify &amp; Save Key</button>
+  </form>
+</section>

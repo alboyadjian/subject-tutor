@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+require_relative '../config'
+require_relative '../usage_limiter'
+require_relative '../../models/byok_key'
+require_relative 'anthropic_adapter'
+require_relative 'errors'
+require_relative 'gemini_adapter'
+require_relative 'openai_adapter'
+require_relative 'rate_limited_provider'
+
+module LLM
+  module Resolver
+    ADAPTERS = {
+      'anthropic' => AnthropicAdapter,
+      'gemini' => GeminiAdapter,
+      'openai' => OpenAIAdapter
+    }.freeze
+
+    class << self
+      def build_adapter(provider:, api_key:, model: nil, transport: nil)
+        adapter_class = ADAPTERS[provider.to_s.strip.downcase]
+        raise ArgumentError, "Unknown LLM provider: #{provider}" unless adapter_class
+
+        adapter_class.new(api_key:, model:, transport:)
+      end
+
+      def for_student(
+        account_id, operation: :study_turn, store: Store.new, transport: nil, usage_limiter: nil
+      )
+        byok = ByokKey.new(store:).decrypt_for(account_id)
+        return build_byok_adapter(byok, transport) if byok
+
+        RateLimitedProvider.new(
+          account_id:, operation:,
+          provider: GeminiAdapter.new(api_key: Config.gemini_api_key, transport:),
+          usage_limiter: usage_limiter || UsageLimiter.new(store:)
+        )
+      end
+
+      private def build_byok_adapter(byok, transport)
+        build_adapter(
+          provider: byok[:provider], api_key: byok[:api_key],
+          model: byok[:model_override], transport:
+        )
+      end
+    end
+  end
+end

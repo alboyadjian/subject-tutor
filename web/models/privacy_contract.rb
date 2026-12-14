@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module PrivacyContract
-  EFFECTIVE_DATE = '2026-12-13'
+  EFFECTIVE_DATE = '2026-12-14'
 
   COOKIES = [
     {
@@ -89,7 +89,9 @@ module PrivacyContract
     { id: 'feedback_rate_limit', match: '10',
       summary: 'Limits Feedback report submissions to 10 per hour.' },
     { id: 'feedback_erasure_sentinel', match: '[erased]',
-      summary: 'Anonymizes Feedback reports with [erased] on account deletion.' }
+      summary: 'Anonymizes Feedback reports with [erased] on account deletion.' },
+    { id: 'byok_kms_encryption', match: 'AWS KMS',
+      summary: 'Encrypts parent BYOK keys with AWS KMS bound to account_id.' }
   ].freeze
 
   class << self

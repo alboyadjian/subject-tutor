@@ -9,8 +9,12 @@ require 'sinatra/base'
 require_relative 'lib/auth_helpers'
 require_relative 'lib/config'
 require_relative 'lib/feedback_routes'
+require_relative 'lib/llm'
 require_relative 'lib/markdown'
 require_relative 'lib/oauth'
+require_relative 'lib/settings_routes'
+require_relative 'lib/usage_limiter'
+require_relative 'models/byok_key'
 require_relative 'models/feedback_report'
 require_relative 'models/privacy_contract'
 require_relative 'models/schema'
@@ -20,6 +24,8 @@ require_relative 'services/secrets'
 
 class App < Sinatra::Base
   configure do
+    set :llm_transport, nil
+    set :method_override, true
     set :oauth_client, nil
     set :public_folder, File.join(__dir__, 'public')
     set :raise_errors, false
@@ -40,6 +46,7 @@ class App < Sinatra::Base
 
   helpers AuthHelpers
   register FeedbackRoutes
+  register SettingsRoutes
 
   before do
     if %w[POST PUT PATCH DELETE].include?(request.request_method) && !valid_csrf_token?
