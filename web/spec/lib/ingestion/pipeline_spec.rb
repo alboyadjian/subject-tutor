@@ -80,6 +80,25 @@ RSpec.describe Ingestion::Pipeline do
     )
   end
 
+  it 'replaces leaked material_ids with filenames when persisting source_notes' do
+    leaked_data = synth_data.merge('source_notes' => ['Contradiction in mat2: says 1648.'])
+    allow(llm_provider).to receive(:complete_json).and_return(
+      LLM::Response.new(text: '{}', data: leaked_data, usage: { total_tokens: 50 },
+                        model: 'gemini', provider: 'gemini')
+    )
+
+    described_class.new(llm_provider:, store:).run!(account_id: 'g1', module_id: 'm1')
+
+    expect(dynamodb_client).to have_received(:put_item).with(
+      hash_including(
+        item: hash_including(
+          'SK' => 'CONCEPT_MAP#v1',
+          'source_notes' => ['Contradiction in humanities_slide_deck.pptx: says 1648.']
+        )
+      )
+    )
+  end
+
   it 'writes S3 bundle.json and .pptx image assets while skipping boilerplate slides' do
     captured_prompt = nil
     allow(llm_provider).to receive(:complete_json) do |**args|

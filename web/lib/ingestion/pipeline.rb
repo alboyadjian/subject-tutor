@@ -84,8 +84,11 @@ module Ingestion
 
     private def synthesize_map(mod, bundles, provider)
       summary = bundles.map { |b| format_bundle_summary(b) }.join("\n\n")
+      material_filenames = bundles.to_h do |b|
+        [b[:material]['material_id'].to_s, b[:material]['filename'].to_s]
+      end
       ConceptMapSynthesizer.new(llm_provider: provider).synthesize!(
-        domain: mod['domain'], materials_summary: summary, title: mod['title']
+        domain: mod['domain'], material_filenames:, materials_summary: summary, title: mod['title']
       )
     end
 

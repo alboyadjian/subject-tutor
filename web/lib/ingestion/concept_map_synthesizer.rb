@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../maths/verifier'
+require_relative 'source_note_sanitizer'
 
 module Ingestion
   class ConceptMapSynthesizer
@@ -65,25 +66,29 @@ module Ingestion
       @llm_provider = llm_provider
     end
 
-    def synthesize!(domain:, materials_summary:, title:)
+    def synthesize!(domain:, materials_summary:, title:, material_filenames: {})
       response = @llm_provider.complete_json(
         system: system_prompt(domain),
         messages: [{ role: 'user', content: "Module: #{title}\n\n#{materials_summary}" }],
-        schema: SCHEMA,
-        max_tokens: 8192,
-        thinking_level: :medium
+        schema: SCHEMA, max_tokens: 8192, thinking_level: :medium
       )
       problems = Array(response.data['worksheet_problems']).map { |prob| verify_problem(prob) }
-      response.data.merge('worksheet_problems' => problems)
+      SourceNoteSanitizer.sanitize_map(
+        response.data.merge('worksheet_problems' => problems), material_filenames
+      )
     end
 
     private def system_prompt(domain)
       "You synthesize a Year 7 #{domain} Concept map from normalized class Materials. " \
-        'Classify each material role (study_guide, slide_deck, worksheet, notes), extract ' \
-        'nodes (concept_id, title, summary, kind, tier core|enrichment, source_notes, ' \
-        'reference_answer, grading_rubric), edges (from, to, relation prerequisite|causal), ' \
-        'contradictions in source_notes, and worksheet_problems (problem_id, concept_id, ' \
-        'prompt, expression).'
+        'Classify each material role (study_guide, slide_deck, worksheet, notes) using its ' \
+        'material_id, extract nodes (concept_id, title, summary, kind, tier core|enrichment, ' \
+        'source_notes, reference_answer, grading_rubric), edges (from, to, relation ' \
+        'prerequisite|causal), and worksheet_problems (problem_id, concept_id, prompt, ' \
+        'expression). Record clear factual errors, typos, or contradictions in source_notes ' \
+        'in clear Year 7-friendly language: cite the human-readable filename (never raw ' \
+        'material_id values like mat_...), state both what the material says and what the ' \
+        'accurate fact is, and use the accurate fact in the canonical node summary and ' \
+        'reference_answer.'
     end
 
     private def verify_problem(prob)
