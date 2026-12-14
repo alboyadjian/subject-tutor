@@ -4,18 +4,22 @@ require_relative '../maths/verifier'
 require_relative 'diagnostic_prompts'
 
 module Study
-  # Grades a single Diagnostic turn using deterministic Ruby checks and LLM
-  # rubric evaluation.
+  # Grades a single Diagnostic or Gap-filling turn using deterministic Ruby
+  # checks and LLM rubric evaluation.
   class DiagnosticEvaluator
-    def initialize(provider:)
+    # `phase_label` names the phase in the grading prompt ("Diagnostic" or
+    # "Gap-filling").
+    def initialize(provider:, phase_label: 'Diagnostic')
       @provider = provider
+      @phase_label = phase_label
     end
 
     # Evaluates `submission` (`{ answer:, working:, not_sure: }`) against `turn`:
     # - returns `rubric_rating: 0.0` immediately without calling an LLM when
     #   `not_sure` is true
-    # - runs `Maths::Verifier.check_answer` first on `maths_problem` turns and
-    #   clamps ratings (`1.0` exact, `0.5` unsimplified, `<= 0.5` otherwise)
+    # - runs `Maths::Verifier.check_answer` first on turns with a
+    #   `problem_expression` and clamps ratings (`1.0` exact, `0.5` unsimplified,
+    #   `<= 0.5` otherwise)
     # - forces `rubric_rating` to `1.0` when `handout_discrepancy_credited` is
     #   true so handout errors never penalize the student
     def evaluate(mod:, turn:, concept_map:, submission:)
@@ -33,7 +37,7 @@ module Study
     private def call_eval_llm(domain:, turn:, node:, concept_map:, submission:)
       content = DiagnosticPrompts.eval_user_prompt(turn:, node:, concept_map:, submission:)
       @provider.complete_json(
-        system: DiagnosticPrompts.eval_system(domain:),
+        system: DiagnosticPrompts.eval_system(domain:, phase_label: @phase_label),
         messages: [{ role: 'user', content: }],
         schema: DiagnosticPrompts::EVAL_SCHEMA
       ).data
@@ -50,7 +54,7 @@ module Study
     end
 
     private def run_maths_check(turn, student_answer)
-      return nil unless turn['turn_kind'] == 'maths_problem' && turn['problem_expression']
+      return nil if turn['problem_expression'].to_s.strip.empty?
 
       Maths::Verifier.check_answer(
         student_input: student_answer,

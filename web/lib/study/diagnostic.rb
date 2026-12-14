@@ -10,12 +10,13 @@ require_relative 'diagnostic_persistence'
 require_relative 'diagnostic_planner'
 require_relative 'diagnostic_scorer'
 require_relative 'diagnostic_turn_builder'
+require_relative 'errors'
 
 module Study
   # Orchestrates the adaptive Diagnostic loop and persists active Turn Card
   # state in `StudySession` (`TURN#active`) for mid-session resume.
   class Diagnostic
-    class ConflictError < StandardError; end
+    class ConflictError < Study::ConflictError; end
 
     def initialize(store:, llm_provider: nil, transport: nil)
       @store = store

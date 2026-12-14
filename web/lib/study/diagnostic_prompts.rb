@@ -45,11 +45,12 @@ module Study
         ].compact.join("\n\n")
       end
 
-      def eval_system(domain:)
-        "You evaluate a Year 7 #{domain} Diagnostic answer. Be warm, concise, and encouraging. " \
-          'Score rubric_rating as 0.0 (missing/inaccurate), 0.5 (partial), or 1.0 (solid). ' \
-          'Never penalize a student for repeating an error recorded in source_notes; credit ' \
-          'handout recall (handout_discrepancy_credited: true) and gently note the correction.'
+      def eval_system(domain:, phase_label: 'Diagnostic')
+        "You evaluate a Year 7 #{domain} #{phase_label} answer. Be warm, concise, and " \
+          'encouraging. Score rubric_rating as 0.0 (missing/inaccurate), 0.5 (partial), or ' \
+          '1.0 (solid). Never penalize a student for repeating an error recorded in ' \
+          'source_notes; credit handout recall (handout_discrepancy_credited: true) and ' \
+          'gently note the correction.'
       end
 
       def eval_user_prompt(turn:, node:, concept_map:, submission:)
