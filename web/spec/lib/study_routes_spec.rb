@@ -97,4 +97,81 @@ RSpec.describe StudyRoutes do
       [302, 'http://example.org/modules/m1']
     )
   end
+
+  describe 'Gap-filling stage' do
+    let(:gap_mod) { diag_mod.merge('stage' => 'gap_filling') }
+    let(:gap_session) do
+      { 'current_turn' => { 'concept_id' => 'c1', 'concept_kind' => 'procedure',
+                            'concept_title' => 'Adding Fractions', 'hints' => [],
+                            'hints_used' => 0, 'prompt_markdown' => 'Work out 1/4 + 1/2.',
+                            'problem_expression' => '1/4 + 1/2', 'status' => 'pending',
+                            'substage' => 'practice', 'turn_kind' => 'practice' },
+        'node_index' => 1, 'node_total' => 2, 'phase' => 'gap_filling', 'step_number' => 3 }
+    end
+    let(:gap_service) { instance_double(Study::GapFilling) }
+
+    def json_post(path)
+      post path, '{}', 'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+                       'HTTP_X_CSRF_TOKEN' => 'tok', 'rack.session' => signed_session
+    end
+
+    it 'renders the Gap-filling breadcrumb, hint button and hint region' do
+      allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(gap_mod),
+                                                              get_resp.new(gap_session))
+
+      get '/modules/m1/study', {}, 'rack.session' => signed_session
+      body = CGI.unescapeHTML(last_response.body)
+
+      expect(['Gap-filling · Topic 1 of 2: Adding Fractions · Practice', 'data-hint-btn',
+              'feedback-item-tutor-hint'].all? { |text| body.include?(text) }).to be(true)
+    end
+
+    it 'renders a teach card with "Got it" and no answer box' do
+      teach = gap_session.merge('current_turn' => gap_session['current_turn']
+        .merge('substage' => 'terminology', 'turn_kind' => 'teach'))
+      allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(gap_mod),
+                                                              get_resp.new(teach))
+
+      get '/modules/m1/study', {}, 'rack.session' => signed_session
+
+      expect([last_response.body.include?('Got it'),
+              last_response.body.include?('id="student-answer"')]).to eq([true, false])
+    end
+
+    it 'returns the next hint as JSON from POST /study/hint' do
+      allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(gap_mod))
+      allow(Study::GapFilling).to receive(:new).and_return(gap_service)
+      allow(gap_service).to receive(:is_a?).with(Study::GapFilling).and_return(true)
+      allow(gap_service).to receive(:hint!).and_return(
+        hint: { 'level' => 1, 'markdown' => 'What must match?' }, hints_remaining: 1
+      )
+
+      json_post('/modules/m1/study/hint')
+
+      expect(JSON.parse(last_response.body)).to include(
+        'hints_remaining' => 1, 'next_label' => 'Show the worked solution', 'ok' => true
+      )
+    end
+
+    it 'redirects back to the Turn Card after POST /study/acknowledge' do
+      allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(gap_mod))
+      allow(Study::GapFilling).to receive(:new).and_return(gap_service)
+      allow(gap_service).to receive(:is_a?).with(Study::GapFilling).and_return(true)
+      allow(gap_service).to receive(:acknowledge!).and_return(finished: false)
+
+      post '/modules/m1/study/acknowledge', { _csrf: 'tok' }, 'rack.session' => signed_session
+
+      expect(last_response.location).to eq('http://example.org/modules/m1/study')
+    end
+  end
+
+  it 'returns 409 for a hint request during the Diagnostic' do
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(diag_mod))
+
+    post '/modules/m1/study/hint', '{}', 'CONTENT_TYPE' => 'application/json',
+                                         'HTTP_X_CSRF_TOKEN' => 'tok',
+                                         'rack.session' => signed_session
+
+    expect(last_response.status).to eq(409)
+  end
 end
