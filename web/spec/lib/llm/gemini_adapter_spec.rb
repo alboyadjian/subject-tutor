@@ -25,23 +25,33 @@ RSpec.describe LLM::GeminiAdapter do
             response.text]).to eq(['gem-secret', 'application/pdf', 'Answer'])
   end
 
-  it 'parses and validates structured JSON output' do
-    allow(transport).to receive(:post_json).and_return(
-      'candidates' => [{ 'content' => { 'parts' => [{ 'text' => '{"score":3}' }] } }]
-    )
+  it 'parses and validates structured JSON output with thinkingConfig' do
+    captured = {}
+    allow(transport).to receive(:post_json) do |**args|
+      captured.merge!(args)
+      { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => '{"score":3}' }] } }] }
+    end
     schema = { 'required' => ['score'], 'properties' => { 'score' => { 'type' => 'integer' } } }
 
-    response = adapter.complete_json(system: 'Grade', messages: [{ role: 'user', content: 'Hi' }],
-                                     schema:)
-
-    expect(response.data).to eq('score' => 3)
-  end
-
-  it 'runs a 1-token ping!' do
-    allow(transport).to receive(:post_json).and_return(
-      'candidates' => [{ 'content' => { 'parts' => [{ 'text' => 'OK' }] } }]
+    response = adapter.complete_json(
+      system: 'Grade', messages: [{ role: 'user', content: 'Hi' }],
+      schema:, thinking_level: :medium
     )
 
-    expect(adapter.ping!).to be_truthy
+    expect([response.data, captured[:body].dig(:generationConfig, :thinkingConfig, :thinkingLevel),
+            adapter.model]).to eq([{ 'score' => 3 }, 'MEDIUM', 'gemini-3.5-flash-lite'])
+  end
+
+  it 'runs ping! with coerced LOW thinkingLevel on gemini-4-hydrogen' do
+    captured = {}
+    h_adapter = described_class.new(api_key: 'gem-secret', model: 'gemini-4-hydrogen', transport:)
+    allow(transport).to receive(:post_json) do |**args|
+      captured.merge!(args)
+      { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => 'OK' }] } }] }
+    end
+
+    h_adapter.ping!
+
+    expect(captured[:body].dig(:generationConfig, :thinkingConfig, :thinkingLevel)).to eq('LOW')
   end
 end

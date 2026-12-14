@@ -27,14 +27,18 @@ RSpec.describe LLM::Resolver do
       expect([resolved.class, resolved.model]).to eq([LLM::OpenAIAdapter, 'gpt-4o'])
     end
 
-    it 'returns a RateLimitedProvider wrapping GeminiAdapter when no BYOK key exists' do
+    it 'uses gemini-3.5-flash-lite for study turns and gemini-4-hydrogen for ingestion' do
       ENV['GEMINI_API_KEY'] = 'op-gem-key'
       allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(nil))
 
-      resolved = described_class.for_student('google_1', store:, transport:)
+      study_turn = described_class.for_student('google_1', operation: :study_turn, store:,
+                                                           transport:)
+      ingestion = described_class.for_student('google_1', operation: :ingestion, store:,
+                                                          transport:)
 
-      expect([resolved.class, resolved.provider.class])
-        .to eq([LLM::RateLimitedProvider, LLM::GeminiAdapter])
+      expect([study_turn.class, study_turn.model, ingestion.model]).to eq(
+        [LLM::RateLimitedProvider, 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
+      )
     ensure
       ENV.delete('GEMINI_API_KEY')
     end

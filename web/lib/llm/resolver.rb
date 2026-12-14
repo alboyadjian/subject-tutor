@@ -29,20 +29,27 @@ module LLM
         account_id, operation: :study_turn, store: Store.new, transport: nil, usage_limiter: nil
       )
         byok = ByokKey.new(store:).decrypt_for(account_id)
-        return build_byok_adapter(byok, transport) if byok
+        return build_byok_adapter(byok, operation, transport) if byok
 
         RateLimitedProvider.new(
           account_id:, operation:,
-          provider: GeminiAdapter.new(api_key: Config.gemini_api_key, transport:),
+          provider: GeminiAdapter.new(
+            api_key: Config.gemini_api_key, model: gemini_model_for(operation), transport:
+          ),
           usage_limiter: usage_limiter || UsageLimiter.new(store:)
         )
       end
 
-      private def build_byok_adapter(byok, transport)
-        build_adapter(
-          provider: byok[:provider], api_key: byok[:api_key],
-          model: byok[:model_override], transport:
-        )
+      private def build_byok_adapter(byok, operation, transport)
+        model = byok[:model_override].to_s.strip
+        if model.empty? && byok[:provider].to_s.strip.downcase == 'gemini'
+          model = gemini_model_for(operation)
+        end
+        build_adapter(provider: byok[:provider], api_key: byok[:api_key], model:, transport:)
+      end
+
+      private def gemini_model_for(operation)
+        operation.to_sym == :ingestion ? GeminiAdapter::INGESTION_MODEL : GeminiAdapter::DEFAULT_MODEL
       end
     end
   end

@@ -4,21 +4,26 @@ require_relative 'provider'
 
 module LLM
   class GeminiAdapter < Provider
-    DEFAULT_MODEL = 'gemini-2.5-flash'
+    DEFAULT_MODEL = 'gemini-3.5-flash-lite'
+    INGESTION_MODEL = 'gemini-4-hydrogen'
     PROVIDER_NAME = 'gemini'
     BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
 
     def default_model = DEFAULT_MODEL
     def provider_name = PROVIDER_NAME
 
-    def complete_text(system:, messages:, attachments: [], max_tokens: 1024)
-      raw = call_api(system:, messages:, attachments:, gen_config: { maxOutputTokens: max_tokens })
+    def complete_text(system:, messages:, attachments: [], max_tokens: 1024, thinking_level: :low)
+      gen_config = build_gen_config(max_tokens:, thinking_level:)
+      raw = call_api(system:, messages:, attachments:, gen_config:)
       extract_response(raw)
     end
 
-    def complete_json(system:, messages:, schema:, attachments: [], max_tokens: 2048)
-      gen_config = { maxOutputTokens: max_tokens, responseMimeType: 'application/json',
-                     responseSchema: schema }
+    def complete_json(system:, messages:, schema:, attachments: [], **options)
+      max_tokens = options.fetch(:max_tokens, 2048)
+      thinking_level = options.fetch(:thinking_level, :low)
+      gen_config = build_gen_config(max_tokens:, thinking_level:).merge(
+        responseMimeType: 'application/json', responseSchema: schema
+      )
       raw = call_api(system:, messages:, attachments:, gen_config:)
       extract_response(raw, schema:)
     end
@@ -26,8 +31,25 @@ module LLM
     def ping!
       call_api(
         system: 'Reply with OK.', messages: [{ role: 'user', content: 'OK' }],
-        attachments: [], gen_config: { maxOutputTokens: 1 }, timeout: 10
+        attachments: [], gen_config: build_gen_config(max_tokens: 16, thinking_level: :minimal),
+        timeout: 10
       )
+    end
+
+    private def build_gen_config(max_tokens:, thinking_level:)
+      config = { maxOutputTokens: max_tokens }
+      level = normalize_thinking_level(thinking_level)
+      config[:thinkingConfig] = { thinkingLevel: level } if level
+      config
+    end
+
+    private def normalize_thinking_level(thinking_level)
+      return nil if thinking_level.nil? || !model.match?(/\Agemini-[34]/)
+
+      level = thinking_level.to_s.strip.upcase
+      return nil if level.empty?
+
+      model.start_with?('gemini-4') && level == 'MINIMAL' ? 'LOW' : level
     end
 
     private def call_api(system:, messages:, attachments:, gen_config:,

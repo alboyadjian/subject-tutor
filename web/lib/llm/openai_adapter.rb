@@ -11,12 +11,14 @@ module LLM
     def default_model = DEFAULT_MODEL
     def provider_name = PROVIDER_NAME
 
-    def complete_text(system:, messages:, attachments: [], max_tokens: 1024)
+    def complete_text(system:, messages:, attachments: [], max_tokens: 1024, thinking_level: nil)
+      _ = thinking_level
       raw = call_api(body: request_body(system:, messages:, attachments:, max_tokens:))
       extract_response(raw)
     end
 
-    def complete_json(system:, messages:, schema:, attachments: [], max_tokens: 2048)
+    def complete_json(system:, messages:, schema:, attachments: [], **options)
+      max_tokens = options.fetch(:max_tokens, 2048)
       body = request_body(system:, messages:, attachments:, max_tokens:)
       body[:response_format] = {
         type: 'json_schema', json_schema: { name: 'response', schema:, strict: false }

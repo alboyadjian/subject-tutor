@@ -16,15 +16,15 @@ module LLM
     def provider_name = provider.provider_name
     def ping! = provider.ping!
 
-    def complete_text(system:, messages:, attachments: [], max_tokens: 1024)
+    def complete_text(system:, messages:, attachments: [], max_tokens: 1024, thinking_level: nil)
       run_with_quota do
-        provider.complete_text(system:, messages:, attachments:, max_tokens:)
+        provider.complete_text(system:, messages:, attachments:, max_tokens:, thinking_level:)
       end
     end
 
-    def complete_json(system:, messages:, schema:, attachments: [], max_tokens: 2048)
+    def complete_json(system:, messages:, schema:, attachments: [], **)
       run_with_quota do
-        provider.complete_json(system:, messages:, schema:, attachments:, max_tokens:)
+        provider.complete_json(system:, messages:, schema:, attachments:, **)
       end
     end
 

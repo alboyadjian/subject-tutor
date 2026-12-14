@@ -70,7 +70,8 @@ module Ingestion
         system: system_prompt(domain),
         messages: [{ role: 'user', content: "Module: #{title}\n\n#{materials_summary}" }],
         schema: SCHEMA,
-        max_tokens: 8192
+        max_tokens: 8192,
+        thinking_level: :medium
       )
       problems = Array(response.data['worksheet_problems']).map { |prob| verify_problem(prob) }
       response.data.merge('worksheet_problems' => problems)

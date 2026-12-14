@@ -23,7 +23,7 @@ module LLM
     def default_model = raise(NotImplementedError)
     def provider_name = raise(NotImplementedError)
 
-    def complete_text(system:, messages:, attachments: [], max_tokens: 1024)
+    def complete_text(system:, messages:, attachments: [], max_tokens: 1024, _thinking_level: nil)
       raise NotImplementedError
     end
 
