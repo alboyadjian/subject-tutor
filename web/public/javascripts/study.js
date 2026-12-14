@@ -1,13 +1,16 @@
 /**
- * Posts a student's Turn Card response to /modules/:id/study/respond.
+ * Submits a student's Turn Card response as JSON to `respondUrl`.
+ *
+ * Throws an `Error` carrying the server's `error` message on non-2xx responses.
+ *
  * @param {object} options Request parameters.
- * @param {string} options.csrfToken Session CSRF token.
+ * @param {string} options.csrfToken Session CSRF token sent in `X-CSRF-Token`.
  * @param {function(string, object): Promise<Response>} options.fetchFn Fetch implementation.
- * @param {boolean} options.notSure Whether "I'm not sure yet" was clicked.
- * @param {string} options.respondUrl Target POST endpoint URL.
- * @param {string} options.studentAnswer Student's answer text.
- * @param {string} options.studentWorking Optional maths working text.
- * @return {Promise<object>} Parsed JSON evaluation payload.
+ * @param {boolean} options.notSure True when the student clicked "I'm not sure yet".
+ * @param {string} options.respondUrl Target POST endpoint.
+ * @param {string} options.studentAnswer Final answer text (empty string when `notSure`).
+ * @param {string} options.studentWorking Optional maths working steps.
+ * @return {Promise<object>} Parsed response containing `evaluation` and `continue_url`.
  */
 export async function submitTurnResponse({
   csrfToken,
@@ -39,8 +42,11 @@ export async function submitTurnResponse({
 }
 
 /**
- * Renders KaTeX math inside a newly injected tutor reply container if available.
- * @param {Element} container Target DOM element.
+ * Renders KaTeX math inside a newly injected tutor reply element.
+ *
+ * Uses `htmlAndMathml` output so `feedback.js` can still extract TeX annotations.
+ *
+ * @param {Element} container Reply body container.
  * @return {void}
  */
 function renderReplyMath(container) {
@@ -57,9 +63,11 @@ function renderReplyMath(container) {
 }
 
 /**
- * Applies the evaluated tutor reply to the Turn Card DOM and reveals Continue.
- * @param {Element} cardEl Turn card root element.
- * @param {object} data Response JSON payload from submitTurnResponse.
+ * Locks the answer inputs, hides action buttons, renders `tutor_feedback_html`,
+ * reveals `[data-tutor-reply]`, and moves focus to `[data-continue-btn]`.
+ *
+ * @param {Element} cardEl Turn Card root element.
+ * @param {object} data Response payload returned by `submitTurnResponse`.
  * @return {void}
  */
 function applyEvaluationToCard(cardEl, data) {
@@ -92,9 +100,15 @@ function applyEvaluationToCard(cardEl, data) {
 }
 
 /**
- * Wires inline submit and "I'm not sure yet" handlers onto a Turn Card.
- * @param {?Element} cardEl Turn card element.
- * @param {object=} options Optional injected dependencies for testing.
+ * Binds async submit and "I'm not sure yet" handlers onto a Turn Card.
+ *
+ * Preserves the student's typed text and shows `[data-turn-error]` when the
+ * server returns an error. No-ops when `cardEl`, `[data-turn-form]`, or `fetchFn`
+ * is missing.
+ *
+ * @param {?Element} cardEl Turn Card root element.
+ * @param {object=} options Dependency overrides for tests.
+ * @param {function(string, object): Promise<Response>=} options.fetchFn Fetch implementation.
  * @return {void}
  */
 export function initTurnCard(cardEl, options = {}) {
@@ -171,8 +185,10 @@ export function initTurnCard(cardEl, options = {}) {
 }
 
 /**
- * Wires click-to-zoom lightbox behavior for visual source figures.
- * @param {?Document} rootDocument Document to scan.
+ * Connects `[data-lightbox-src]` figure buttons to `[data-figure-lightbox]`.
+ * No-ops when `rootDocument` or the `<dialog>` elements are absent.
+ *
+ * @param {?Document} rootDocument Document to scan; defaults to global `document`.
  * @return {void}
  */
 export function initFigureLightbox(

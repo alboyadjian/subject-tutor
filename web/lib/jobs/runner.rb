@@ -5,9 +5,18 @@ require 'json'
 require_relative '../config'
 
 module Jobs
+  # Enqueues background work across three execution backends:
+  # - `:inline` runs synchronously in the caller thread (tests and `bin/dev`)
+  # - `:puma_thread` spawns a background Ruby thread
+  # - `:lambda_self` invokes this Lambda asynchronously via `Event`, handled by
+  #   `SubjectTutor::AwsHandler.process`
   class Runner
     BACKENDS = %i[inline puma_thread lambda_self].freeze
 
+    # Executes a serialized job event dispatched by `job_type`.
+    #
+    # Currently maps `"ingest_module"` to `Ingestion::Pipeline#run!` and raises
+    # `ArgumentError` for any other `job_type`.
     def self.execute_event(event, store: nil, transport: nil)
       require_relative '../ingestion/pipeline'
       job_type = read_field(event, 'job_type').to_s
@@ -36,6 +45,7 @@ module Jobs
       @transport = transport
     end
 
+    # Enqueues `job_type` with `payload` on the configured backend.
     def enqueue(job_type:, payload:)
       event = { 'job_type' => job_type.to_s, 'payload' => payload }
       case @backend

@@ -10,6 +10,8 @@ require_relative 'openai_adapter'
 require_relative 'rate_limited_provider'
 
 module LLM
+  # Selects the LLM provider for a student and operation (`:study_turn` or
+  # `:ingestion`).
   module Resolver
     ADAPTERS = {
       'anthropic' => AnthropicAdapter,
@@ -18,6 +20,8 @@ module LLM
     }.freeze
 
     class << self
+      # Instantiates an unthrottled adapter for `provider`, raising `ArgumentError`
+      # for unknown provider names.
       def build_adapter(provider:, api_key:, model: nil, transport: nil)
         adapter_class = ADAPTERS[provider.to_s.strip.downcase]
         raise ArgumentError, "Unknown LLM provider: #{provider}" unless adapter_class
@@ -25,6 +29,11 @@ module LLM
         adapter_class.new(api_key:, model:, transport:)
       end
 
+      # Returns an unthrottled BYOK adapter when the student has one saved, or
+      # the shared `GeminiAdapter` wrapped in `RateLimitedProvider`.
+      #
+      # Uses `GeminiAdapter::INGESTION_MODEL` when `operation` is `:ingestion`
+      # unless a BYOK `model_override` is set.
       def for_student(
         account_id, operation: :study_turn, store: Store.new, transport: nil, usage_limiter: nil
       )

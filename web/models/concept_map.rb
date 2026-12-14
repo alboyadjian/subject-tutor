@@ -3,6 +3,8 @@
 require 'time'
 require_relative 'schema'
 
+# Stores a Learning module's `CONCEPT_MAP#v<n>` item and enforces immutability
+# once `diagnostic` begins.
 class ConceptMap
   class FrozenError < StandardError; end
   class ValidationError < ArgumentError; end
@@ -22,6 +24,7 @@ class ConceptMap
     )
   end
 
+  # Saves an unfrozen Concept map. Raises `FrozenError` if the map is frozen.
   def save!(module_id, payload, version: 'v1')
     existing = find(module_id, version)
     raise FrozenError, 'Concept map is frozen and cannot be overwritten.' if existing&.dig('frozen')
@@ -31,6 +34,9 @@ class ConceptMap
     record
   end
 
+  # Updates node tiers from `core_ids` and freezes the Concept map.
+  # Raises `ValidationError` when `core_ids` is empty or the map is missing, and
+  # `FrozenError` if already frozen.
   def freeze_and_update_tiers!(module_id, core_ids:, version: 'v1')
     map, selected = validate_unfrozen_map!(module_id, version, core_ids)
     frozen_record = map.merge('frozen' => true, 'frozen_at' => clock.call.utc.iso8601,

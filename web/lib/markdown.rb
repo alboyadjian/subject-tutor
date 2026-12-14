@@ -4,6 +4,8 @@ require 'erb'
 require 'kramdown'
 require 'kramdown-parser-gfm'
 
+# Renders GFM Markdown for study prompts and tutor replies while keeping KaTeX
+# `$...$` and `$$...$$` spans intact.
 module Markdown
   DISPLAY_MATH_RE = /\$\$(.+?)\$\$/m
   INLINE_MATH_RE = /(?<!\\)\$([^$\n]+?)(?<!\\)\$/
@@ -16,6 +18,14 @@ module Markdown
   }.freeze
 
   class << self
+    # Converts `source_text` to sanitized HTML, escaping and restoring `$...$` /
+    # `$$...$$` math spans so Kramdown does not alter TeX underscores or braces.
+    #
+    # Examples:
+    #   Markdown.render('Solve $x_1 + x_2$')
+    #   # => "<p>Solve $x_1 + x_2$</p>\n"
+    #   Markdown.render('')
+    #   # => ""
     def render(source_text)
       return '' if source_text.nil? || source_text.to_s.empty?
 

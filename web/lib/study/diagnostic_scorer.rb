@@ -1,8 +1,16 @@
 # frozen_string_literal: true
 
 module Study
+  # Derives per-node Mastery states and module-level baseline scores from
+  # Diagnostic outcomes.
   module DiagnosticScorer
     class << self
+      # Maps a `0.0..1.0` rubric rating to a Mastery state.
+      #
+      # Examples:
+      #   DiagnosticScorer.mastery_state_for(1.0) # => 'secure'
+      #   DiagnosticScorer.mastery_state_for(0.5) # => 'ready'
+      #   DiagnosticScorer.mastery_state_for(0.0) # => 'gap'
       def mastery_state_for(rating)
         val = rating.to_f
         return 'secure' if val >= 0.9
@@ -11,6 +19,10 @@ module Study
         'gap'
       end
 
+      # Computes weighted `core` node coverage (`0..100`) and selects
+      # `next_stage` (`'capstone'` when every core node is `'secure'`, otherwise
+      # `'gap_filling'`). Populates `content_score` and `skill_score` only for
+      # `'humanities'`.
       def finalize(concept_map:, masteries:, domain:)
         core_nodes = Array(concept_map['nodes']).reject { |n| n['tier'] == 'enrichment' }
         by_id = Array(masteries).to_h { |m| [m['concept_id'].to_s, m] }

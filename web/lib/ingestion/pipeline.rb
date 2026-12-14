@@ -13,6 +13,8 @@ require_relative 'pdf_extractor'
 require_relative 'pptx_extractor'
 
 module Ingestion
+  # Runs the async material ingestion pipeline for a learning module.
+  # Dispatched by `Jobs::Runner.execute_event` for `job_type: "ingest_module"`.
   class Pipeline
     def initialize(store:, llm_provider: nil, transport: nil)
       @store = store
@@ -20,6 +22,11 @@ module Ingestion
       @transport = transport
     end
 
+    # Normalizes every uploaded material to S3, synthesizes `CONCEPT_MAP#v1`,
+    # and advances the module stage to `'reviewing_map'`.
+    #
+    # On any exception, sets stage to `'ingest_failed'` with `ingest_error` and
+    # re-raises after logging to CloudWatch.
     def run!(account_id:, module_id:)
       AppLogger.info('ingestion_started', module_id:)
       bundles, synthesized = execute_ingestion(account_id, module_id)

@@ -1,11 +1,17 @@
 /**
- * Uploads a single File directly to S3 via presigned PUT and confirms completion.
+ * Uploads one file directly to S3 in three steps:
+ * - requests a presigned PUT URL from `/modules/:id/materials/presign`
+ * - PUTs the raw bytes directly to S3
+ * - confirms completion at `/modules/:id/materials/:material_id/uploaded`
+ *
+ * Throws an `Error` if presigning or the S3 PUT returns a non-2xx response.
+ *
  * @param {object} options Upload parameters.
- * @param {string} options.csrfToken Session CSRF token.
+ * @param {string} options.csrfToken Session CSRF token sent in `X-CSRF-Token`.
  * @param {function(string, object): Promise<Response>} options.fetchFn Fetch implementation.
- * @param {File} options.file Browser File object.
- * @param {string} options.moduleId Module identifier.
- * @return {Promise<object>} Confirmed material record.
+ * @param {File} options.file Browser `File` object to upload.
+ * @param {string} options.moduleId Target learning module id.
+ * @return {Promise<object>} Presigned material record from the server.
  */
 export async function uploadMaterialFile({ csrfToken, fetchFn, file, moduleId }) {
   const presignResp = await fetchFn(`/modules/${moduleId}/materials/presign`, {
@@ -46,10 +52,16 @@ export async function uploadMaterialFile({ csrfToken, fetchFn, file, moduleId })
 }
 
 /**
- * Polls GET /modules/:id/status until ingestion leaves the ingesting stage.
- * @param {Element} pollContainer Container with data-status-url.
- * @param {object=} options Optional dependencies for testing.
- * @return {Promise<void>} Resolves when polling stops.
+ * Polls `pollContainer.dataset.statusUrl` until `stage` leaves `'ingesting'`,
+ * then invokes `navigate(redirect_url)`.
+ *
+ * @param {Element} pollContainer Element carrying `data-status-url`.
+ * @param {object=} options Dependency overrides for tests.
+ * @param {function(string, object): Promise<Response>=} options.fetchFn Fetch implementation.
+ * @param {function(string): void=} options.navigate Navigation callback; defaults to
+ *   `window.location.assign`.
+ * @param {number=} options.delayMs Milliseconds between polls; defaults to `2000`.
+ * @return {Promise<void>} Resolves once navigation is triggered.
  */
 export async function pollIngestionStatus(pollContainer, options = {}) {
   const statusUrl = pollContainer.dataset.statusUrl;
@@ -74,7 +86,9 @@ export async function pollIngestionStatus(pollContainer, options = {}) {
 }
 
 /**
- * Attaches upload handlers and ingestion polling on DOMContentLoaded.
+ * Binds `#material-upload-form` submission and `[data-ingesting-poll]` status
+ * polling when present in the DOM.
+ *
  * @return {void}
  */
 function bootModuleUpload() {

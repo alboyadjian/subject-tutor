@@ -5,6 +5,8 @@ require 'time'
 require_relative '../lib/config'
 require_relative '../models/schema'
 
+# Manages HMAC-SHA256 email and Google Workspace domain allowlist digests
+# stored under `PK = META, SK = ALLOWLIST`.
 class Allowlist
   EMAIL_PATTERN = /\A[^@\s]+@[^@\s]+\.[^@\s]+\z/
   DOMAIN_PATTERN = /\A\*@([^@\s]+\.[^@\s]+)\z/
@@ -17,6 +19,16 @@ class Allowlist
       OpenSSL::HMAC.hexdigest('SHA256', secret, normalized)
     end
 
+    # Parses one allowlist line, stripping `#` comments and whitespace.
+    # Raises `ArgumentError` for malformed lines.
+    #
+    # Examples:
+    #   Allowlist.parse_entry('student@school.org # year 7')
+    #   # => [:email, 'student@school.org']
+    #   Allowlist.parse_entry('*@school.org')
+    #   # => [:domain, 'school.org']
+    #   Allowlist.parse_entry('# comment only')
+    #   # => nil
     def parse_entry(raw_line)
       cleaned = raw_line.to_s.split('#', 2).first.to_s.strip.downcase
       return nil if cleaned.empty?
@@ -47,6 +59,8 @@ class Allowlist
     }
   end
 
+  # Returns true only when `email_verified` is `true` and either the exact
+  # email digest or a matching `hosted_domain` digest is allowlisted.
   def permitted?(email:, email_verified:, hosted_domain: nil)
     return false unless email_verified == true
 

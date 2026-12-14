@@ -1,8 +1,14 @@
 # frozen_string_literal: true
 
 module Study
+  # Builds and adapts the per-node Diagnostic turn queue.
   module DiagnosticPlanner
     class << self
+      # Builds the initial turn queue from `core` nodes (`tier != 'enrichment'`):
+      # - humanities: `open_recall`, then `targeted_concept` plus at least one
+      #   `source_analysis` turn on a `skill` node
+      # - maths: `conceptual_why` anchor, then `maths_problem` ordered deepest
+      #   prerequisite-depth first so misses can step down
       def initial_queue(concept_map:, domain:)
         core = Array(concept_map['nodes']).reject { |n| n['tier'] == 'enrichment' }
         return [] if core.empty?
@@ -10,6 +16,21 @@ module Study
         domain == 'maths' ? build_maths_queue(core, concept_map) : build_humanities_queue(core)
       end
 
+      # Moves unvisited `prerequisite` nodes to the front of `queue` when
+      # `not_sure` is true or `rubric_rating < 0.4`.
+      #
+      # Examples:
+      #   # Given edge m1 -> m2 (prerequisite) and miss on m2:
+      #   adapt_queue(
+      #     queue: [{ 'concept_id' => 'm3', 'turn_kind' => 'maths_problem' },
+      #             { 'concept_id' => 'm1', 'turn_kind' => 'maths_problem' }],
+      #     concept_map: map,
+      #     evaluation_context: { current_step: { 'concept_id' => 'm2' },
+      #                           domain: 'maths', not_sure: true,
+      #                           visited_concept_ids: ['m2'] }
+      #   )
+      #   # => [{ 'concept_id' => 'm1', 'turn_kind' => 'maths_problem' },
+      #   #     { 'concept_id' => 'm3', 'turn_kind' => 'maths_problem' }]
       def adapt_queue(queue:, concept_map:, evaluation_context:)
         return queue unless step_down_needed?(evaluation_context)
 

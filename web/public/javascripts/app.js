@@ -1,7 +1,10 @@
 /**
- * Renders KaTeX math expressions across the page while keeping MathML
- * annotations intact for Screen context extraction.
- * @private
+ * Renders KaTeX math across the document body on page load.
+ *
+ * Uses `htmlAndMathml` output because `replaceKatexAnnotations` in `feedback.js`
+ * reads the hidden TeX `<annotation>` node instead of rendered HTML text.
+ *
+ * @return {void}
  */
 function renderPageMath() {
   if (typeof window.renderMathInElement !== 'function') {

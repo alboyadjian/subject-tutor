@@ -12,6 +12,8 @@ require_relative 'diagnostic_scorer'
 require_relative 'diagnostic_turn_builder'
 
 module Study
+  # Orchestrates the adaptive Diagnostic loop and persists active Turn Card
+  # state in `StudySession` (`TURN#active`) for mid-session resume.
   class Diagnostic
     class ConflictError < StandardError; end
 
@@ -21,6 +23,11 @@ module Study
       @transport = transport
     end
 
+    # Returns the active Diagnostic session or starts Turn 1 from `CONCEPT_MAP`.
+    #
+    # Hydrates fresh 15-minute presigned S3 GET URLs into `asset_urls` on each
+    # read rather than persisting expiring URLs in DynamoDB. Raises
+    # `ConflictError` if the map is missing or has no core nodes.
     def current_or_start!(mod:, account_id:)
       existing = StudySession.new(store: @store).find(mod['module_id'])
       return hydrate_urls(existing, account_id:) if existing && existing['phase'] == 'diagnostic'
@@ -32,6 +39,9 @@ module Study
       start_first_turn!(mod:, account_id:, concept_map:, queue:)
     end
 
+    # Grades the pending turn, appends an immutable `ATTEMPT#` record, updates
+    # `MASTERY#`, and adapts the remaining queue. Raises `ConflictError` if no
+    # pending turn is active.
     def submit_answer!(mod:, account_id:, student_answer:, student_working: '', not_sure: false)
       session = load_pending_session!(mod['module_id'])
       concept_map = fetch_map!(mod['module_id'])
@@ -45,6 +55,10 @@ module Study
       )
     end
 
+    # Advances an evaluated turn to the next queued step, or finalizes
+    # `diagnostic_score`, transitions the module stage, and clears `TURN#active`
+    # when the queue is empty. Raises `ConflictError` unless the active turn is
+    # `'evaluated'`.
     def continue!(mod:, account_id:)
       session = StudySession.new(store: @store).find(mod['module_id'])
       raise ConflictError, 'No evaluated turn ready to continue.' unless ready_to_continue?(session)

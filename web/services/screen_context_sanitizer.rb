@@ -3,6 +3,8 @@
 require 'json'
 require_relative '../services/pii_guard'
 
+# Whitelists and size-caps client-submitted Screen context before saving a
+# `FEEDBACK#` item.
 class ScreenContextSanitizer
   MAX_CONTEXT_BYTES = 32 * 1024
   TRUNCATED_SUFFIX = ' [truncated]'
@@ -16,6 +18,12 @@ class ScreenContextSanitizer
     @raw_context = raw_context
   end
 
+  # Keeps only `items`, `path`, `appVersion`, and `viewport`, strips any
+  # `PiiGuard::FORBIDDEN_PII_KEYS` entries from `items`, and shrinks the longest
+  # `items` strings until JSON size fits within `MAX_CONTEXT_BYTES` (32 KB).
+  #
+  # Raises `ArgumentError` if `raw_context` is not a Hash or if non-item
+  # metadata alone exceeds 32 KB.
   def sanitize!
     raise ArgumentError, 'Screen context must be a JSON object.' unless @raw_context.is_a?(Hash)
 

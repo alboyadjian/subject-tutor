@@ -3,6 +3,8 @@
 require 'time'
 require_relative '../models/schema'
 
+# Enforces per-student and global daily AI usage limits using atomic DynamoDB
+# counters with a 30-day TTL (`TTL_SECONDS`).
 class UsageLimiter
   class QuotaExceededError < StandardError
     attr_reader :current, :limit, :metric, :scope
@@ -42,6 +44,9 @@ class UsageLimiter
     }
   end
 
+  # Atomically increments daily student and global counters, then raises
+  # `QuotaExceededError` if any limit is exceeded. Returns `{ bypassed: true }`
+  # without writing when `byok: true`.
   def consume!(account_id:, byok: false, estimated_tokens: 0, ingestions: 0, study_turns: 0)
     return { bypassed: true } if byok
 
@@ -54,6 +59,8 @@ class UsageLimiter
     { bypassed: false, global: global_attrs, student: student_attrs }
   end
 
+  # Adds post-call token usage to the student and global daily counters.
+  # No-ops when `byok: true` or `tokens <= 0`.
   def record_tokens!(account_id:, tokens:, byok: false)
     return if byok || tokens.to_i <= 0
 

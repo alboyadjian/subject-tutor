@@ -1,4 +1,5 @@
 export const CONSENT_STORAGE_KEY = 'st_feedback_include_context';
+// Intentionally lacks the `feedback-item-` prefix so highlighting never alters collectScreenItems.
 export const HIGHLIGHT_CLASS = 'feedback-context-highlight';
 export const MAX_CONTEXT_BYTES = 32 * 1024;
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -19,9 +20,10 @@ function utf8Bytes(value) {
 }
 
 /**
- * Reads the persisted Screen context consent preference from storage.
- * Defaults to true when unset or when storage is unavailable.
- * @param {?Storage} storage Browser storage object.
+ * Reads the persisted Screen context consent preference from `storage`.
+ * Defaults to `true` when unset, or when `storage` is null or throws.
+ *
+ * @param {?Storage} storage Browser storage object (`localStorage`).
  * @return {boolean} Whether Screen context sharing is enabled.
  */
 export function readConsentPreference(storage) {
@@ -37,9 +39,11 @@ export function readConsentPreference(storage) {
 }
 
 /**
- * Persists the Screen context consent preference to storage.
- * @param {?Storage} storage Browser storage object.
- * @param {boolean} checked Whether consent is checked.
+ * Persists the Screen context consent preference to `storage`, ignoring
+ * quota or private-browsing errors. No-ops when `storage` is null.
+ *
+ * @param {?Storage} storage Browser storage object (`localStorage`).
+ * @param {boolean} checked Current consent checkbox state.
  * @return {void}
  */
 export function writeConsentPreference(storage, checked) {
@@ -112,11 +116,15 @@ function extractControlValue(control) {
 }
 
 /**
- * Replaces live form controls in a cloned subtree with their live values.
- * Removes any redacted or password controls before text extraction.
- * @param {Element} original Original DOM element.
- * @param {Element} clone Cloned DOM element.
- * @param {Document} ownerDoc Owner document for creating text nodes.
+ * Replaces cloned form controls with their live values from `original`.
+ *
+ * Reads `original` because `cloneNode(true)` resets live `.value` and checked
+ * state on inputs and textareas. Removes password and `[data-feedback-redact]`
+ * controls instead of extracting them.
+ *
+ * @param {Element} original Live DOM element.
+ * @param {Element} clone Cloned DOM subtree to mutate in place.
+ * @param {Document} ownerDoc Owner document used to create text nodes.
  * @return {void}
  */
 function syncClonedControls(original, clone, ownerDoc) {
@@ -231,10 +239,18 @@ export function setScreenContextHighlight(rootDocument, active) {
 }
 
 /**
- * Collects all `.feedback-item-<key>` elements from the document.
- * Single elements serialize as a string; multiple elements as an ordered array.
- * @param {Document} rootDocument Document to scan.
- * @return {{[key: string]: (string|Array<string>)}} Collected screen items.
+ * Extracts text from all non-redacted `.feedback-item-<key>` elements in
+ * document order.
+ *
+ * @example
+ * // Single <p class="feedback-item-prompt">Explain osmosis.</p>:
+ * collectScreenItems(doc) // => { prompt: 'Explain osmosis.' }
+ * @example
+ * // Two .feedback-item-step elements:
+ * collectScreenItems(doc) // => { step: ['First step', 'Second step'] }
+ *
+ * @param {?Document} rootDocument Document to scan; returns `{}` when null.
+ * @return {{[key: string]: (string|Array<string>)}} Map of item keys to text or ordered arrays.
  */
 export function collectScreenItems(rootDocument) {
   const items = {};
@@ -320,10 +336,16 @@ function truncateTextByBytes(text, excessBytes) {
 }
 
 /**
- * Truncates oversized item values so serialized Screen context stays <= maxBytes.
- * @param {object} context Screen context object.
- * @param {number=} maxBytes Maximum allowed JSON byte size.
- * @return {object} Screen context fitting within maxBytes.
+ * Shrinks the longest `items` string entries on Unicode code-point boundaries
+ * until `JSON.stringify(context)` fits within `maxBytes`.
+ *
+ * @example
+ * truncateScreenContext({ items: { passage: 'aaaa...' }}, 60)
+ * // => { items: { passage: 'a... [truncated]' } }
+ *
+ * @param {object} context Screen context object containing an `items` map.
+ * @param {number=} maxBytes Maximum serialized JSON byte size; defaults to `32768`.
+ * @return {object} Cloned context object fitting within `maxBytes`.
  */
 export function truncateScreenContext(context, maxBytes = MAX_CONTEXT_BYTES) {
   const cloned = {
@@ -391,14 +413,21 @@ export function buildScreenContext({
 }
 
 /**
- * Builds the POST /feedback request body, omitting screenContext when unchecked.
+ * Builds the `POST /feedback` request body, omitting `screenContext` whenever
+ * `includeContext` is false so no path, version, or viewport metadata is sent.
+ *
+ * @example
+ * buildFeedbackPayload({ csrfToken: 't', includeContext: false, message: 'Bug' })
+ * // => { _csrf: 't', message: 'Bug', website: '' }
+ *
  * @param {object} options Payload options.
- * @param {string} options.csrfToken CSRF token string.
- * @param {string=} options.honeypot Honeypot field value.
- * @param {boolean} options.includeContext Consent checkbox state.
- * @param {string} options.message Student feedback text.
- * @param {function(): object} options.screenContextProvider Callback returning Screen context.
- * @return {object} Request payload object.
+ * @param {string} options.csrfToken Session CSRF token.
+ * @param {string=} options.honeypot Honeypot field value; empty for real submissions.
+ * @param {boolean} options.includeContext Consent state; false omits `screenContext`.
+ * @param {string} options.message Trimmed student feedback text.
+ * @param {function(): object} options.screenContextProvider Lazy builder called only
+ *   when `includeContext` is true.
+ * @return {object} Request payload ready for `JSON.stringify`.
  */
 export function buildFeedbackPayload({
   csrfToken,
@@ -439,9 +468,14 @@ function setStatusMessage(statusEl, text, tone) {
 }
 
 /**
- * Wires consent persistence and async submission onto the feedback form.
- * @param {?Element} form Feedback form element.
- * @param {object=} options Optional injected dependencies for testing.
+ * Wires consent visibility, info-explainer highlighting, and async submission
+ * onto the every-screen Feedback report form.
+ *
+ * Hides `#feedback-consent-group` and omits `screenContext` on pages with zero
+ * non-redacted `.feedback-item-*` elements, without altering `localStorage`.
+ *
+ * @param {?Element} form Feedback form element; no-ops when null.
+ * @param {object=} options Dependency overrides for tests.
  * @return {void}
  */
 export function initFeedbackForm(form, options = {}) {

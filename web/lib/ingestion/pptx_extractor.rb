@@ -7,6 +7,8 @@ require 'zip'
 require_relative '../../models/schema'
 
 module Ingestion
+  # Extracts `.pptx` slide text, speaker notes, and embedded media in memory
+  # using `rubyzip`.
   class PptxExtractor
     BOILERPLATE_PATTERN = /\b(cc\s*by(?:-nc|-sa|-nd)?|creative commons|thank you|thanks for)\b/i
     IMAGE_MIME = { '.jpg' => 'image/jpeg', '.jpeg' => 'image/jpeg',
@@ -17,6 +19,10 @@ module Ingestion
       @store = store
     end
 
+    # Returns `{ 'units' => [...], 'vision_calls' => Integer }`.
+    #
+    # Uploads `ppt/media/*` images to S3 and invokes vision only on slides with
+    # images. Marks text-only license or thank-you slides `skip_assessment: true`.
     def extract(account_id:, material_id:, module_id:, raw_bytes:)
       ctx = { account_id:, material_id:, module_id: }
       results = []

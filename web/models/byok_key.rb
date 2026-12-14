@@ -6,6 +6,8 @@ require_relative '../lib/llm/errors'
 require_relative '../lib/llm/resolver'
 require_relative 'schema'
 
+# Stores parent-configured BYOK API keys encrypted with AWS KMS using
+# `encryption_context: { 'account_id' => account_id }`.
 class ByokKey
   class InvalidProviderError < ArgumentError; end
   class InvalidKeyError < ArgumentError; end
@@ -25,6 +27,10 @@ class ByokKey
     self.store = store
   end
 
+  # Verifies credentials with a live `ping!`, encrypts `api_key` with KMS, and
+  # persists ciphertext plus a masked 4-character `key_hint`.
+  # Raises `InvalidProviderError` or `InvalidKeyError` on invalid input or
+  # failed verification.
   def save!(account_id:, api_key:, provider:, model_override: nil, transport: nil)
     cleaned_provider = validate_provider!(provider)
     cleaned_key = validate_api_key!(api_key)
@@ -42,6 +48,8 @@ class ByokKey
     item ? safe_status(item) : nil
   end
 
+  # Decrypts and returns `{ api_key:, model_override:, provider: }`, or `nil`
+  # when no BYOK key is saved for `account_id`.
   def decrypt_for(account_id)
     item = fetch_item(account_id)
     return nil unless item

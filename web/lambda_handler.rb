@@ -10,16 +10,26 @@ require_relative 'lib/http_api_event'
 require_relative 'lib/jobs/runner'
 require_relative 'services/secrets'
 
+# Secrets must load into ENV before `app.rb` initializes `Config.session_secret`.
 Secrets.load! unless Config.local_mode?
 
 require_relative 'app'
 
 module SubjectTutor
+  # AWS Lambda entrypoint configured by `web/bin/deploy` as
+  # `lambda_handler.SubjectTutor::AwsHandler.process`.
+  #
+  # Lives under `SubjectTutor::` because `aws_lambda_ric` defines a top-level
+  # `LambdaHandler` class.
   module AwsHandler
     TEXT_PREFIXES = %w[text/ application/json application/javascript application/xml].freeze
     BINARY_PREFIXES = %w[image/ application/octet-stream application/pdf font/].freeze
 
     class << self
+      # Dispatches an incoming Lambda event to either the async job runner or
+      # the Sinatra Rack app:
+      # - events with `job_type` run `Jobs::Runner.execute_event`
+      # - HTTP API v2 events convert via `HttpApiEvent.to_rack_env`
       def process(event:, **_lambda_metadata)
         normalized_event = stringify_keys(event)
         if normalized_event['job_type']

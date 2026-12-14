@@ -3,6 +3,11 @@
 require_relative 'provider'
 
 module LLM
+  # Calls Google Gemini's `generateContent` API.
+  #
+  # Uses `DEFAULT_MODEL` (`gemini-3.5-flash-lite`) for live study turns and
+  # `INGESTION_MODEL` (`gemini-4-hydrogen`) for Concept map synthesis, selected
+  # in `LLM::Resolver`.
   class GeminiAdapter < Provider
     DEFAULT_MODEL = 'gemini-3.5-flash-lite'
     INGESTION_MODEL = 'gemini-4-hydrogen'
@@ -12,12 +17,15 @@ module LLM
     def default_model = DEFAULT_MODEL
     def provider_name = PROVIDER_NAME
 
+    # Sends a text completion request with `thinkingLevel` (default `:low`).
     def complete_text(system:, messages:, attachments: [], max_tokens: 1024, thinking_level: :low)
       gen_config = build_gen_config(max_tokens:, thinking_level:)
       raw = call_api(system:, messages:, attachments:, gen_config:)
       extract_response(raw)
     end
 
+    # Sends a structured JSON request validated against `schema`.
+    # Accepts `max_tokens:` (default `2048`) and `thinking_level:` (default `:low`).
     def complete_json(system:, messages:, schema:, attachments: [], **options)
       max_tokens = options.fetch(:max_tokens, 2048)
       thinking_level = options.fetch(:thinking_level, :low)
@@ -28,6 +36,8 @@ module LLM
       extract_response(raw, schema:)
     end
 
+    # Verifies the API key with minimal thinking and a 16-token budget so
+    # reasoning tokens do not exhaust `maxOutputTokens` on Gemini 3/4.
     def ping!
       call_api(
         system: 'Reply with OK.', messages: [{ role: 'user', content: 'OK' }],

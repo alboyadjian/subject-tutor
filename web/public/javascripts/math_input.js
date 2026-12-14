@@ -6,9 +6,24 @@ const SNIPPETS = {
 };
 
 /**
- * Converts Year 7 natural-keyboard maths notation into LaTeX for KaTeX preview.
- * @param {string} rawInput Raw student input string.
- * @return {string} LaTeX string or empty string when blank.
+ * Converts Year 7 keyboard maths shorthand into LaTeX for KaTeX preview.
+ *
+ * Applies mixed numbers before simple fractions, and simple fractions before
+ * spaced `/` division operators, so `3/5 / 2/3` does not become nested fractions.
+ *
+ * @example
+ * naturalMathToLatex('3/5') // => '\\frac{3}{5}'
+ * @example
+ * naturalMathToLatex('2 1/3') // => '2\\frac{1}{3}'
+ * @example
+ * naturalMathToLatex('-4/7') // => '-\\frac{4}{7}'
+ * @example
+ * naturalMathToLatex('5/6 / 2/3') // => '\\frac{5}{6} \\div \\frac{2}{3}'
+ * @example
+ * naturalMathToLatex('') // => ''
+ *
+ * @param {string} rawInput Natural-keyboard answer text from the student.
+ * @return {string} LaTeX expression, or empty string when blank.
  */
 export function naturalMathToLatex(rawInput) {
   const trimmed = String(rawInput || '').trim();
@@ -32,9 +47,18 @@ export function naturalMathToLatex(rawInput) {
 }
 
 /**
- * Inserts a maths snippet at the input's current cursor position.
- * @param {HTMLInputElement} inputEl Target answer input element.
- * @param {string} kind Snippet key (fraction, mixed, multiply, divide).
+ * Inserts a maths snippet at the input's selection, mutating `inputEl.value`
+ * and moving the caret past the inserted text.
+ *
+ * No-ops when `inputEl` is missing or `kind` is not one of `'fraction'`,
+ * `'mixed'`, `'multiply'`, or `'divide'`.
+ *
+ * @example
+ * // inputEl.value === '2', caret at end:
+ * insertMathSnippet(inputEl, 'mixed') // inputEl.value becomes '2 1/2'
+ *
+ * @param {HTMLInputElement} inputEl Target final-answer input.
+ * @param {string} kind Snippet key: `'fraction'`, `'mixed'`, `'multiply'`, or `'divide'`.
  * @return {void}
  */
 export function insertMathSnippet(inputEl, kind) {
@@ -57,11 +81,15 @@ export function insertMathSnippet(inputEl, kind) {
 }
 
 /**
- * Renders the live KaTeX preview pill for a maths input value.
- * @param {string} rawInput Current student input.
- * @param {?Element} previewEl Preview container element.
- * @param {?object=} katexObj Optional KaTeX instance (defaults to window.katex).
- * @return {string} Generated LaTeX string.
+ * Updates `previewEl` with the live KaTeX preview for `rawInput`.
+ *
+ * Falls back to plain-text LaTeX when `katex` is unavailable, and shows a
+ * formatting hint when `rawInput` is blank.
+ *
+ * @param {string} rawInput Current student answer text.
+ * @param {?Element} previewEl Pill element to update; no DOM write if null.
+ * @param {?object=} katexObj KaTeX instance override; defaults to `window.katex`.
+ * @return {string} Generated LaTeX string, or empty string when blank.
  */
 export function renderMathPreview(rawInput, previewEl, katexObj = null) {
   const tex = naturalMathToLatex(rawInput);
@@ -85,8 +113,10 @@ export function renderMathPreview(rawInput, previewEl, katexObj = null) {
 }
 
 /**
- * Wires live KaTeX preview and quick-insert buttons on all maths input widgets.
- * @param {?Document} rootDocument Document to scan.
+ * Attaches live KaTeX preview and quick-insert handlers to every
+ * `[data-math-input-widget]` container. No-ops when `rootDocument` is null.
+ *
+ * @param {?Document} rootDocument Document to scan; defaults to global `document`.
  * @return {void}
  */
 export function initMathInputs(rootDocument = typeof document !== 'undefined' ? document : null) {

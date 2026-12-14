@@ -5,6 +5,10 @@ require 'time'
 require_relative 'config'
 require_relative '../services/pii_guard'
 
+# Emits single-line JSON logs to `$stderr` for CloudWatch Logs.
+#
+# Enforces `PiiGuard.check_payload!` on every event, redacts secret tokens in
+# string fields, and stays silent on `$stderr` during RSpec runs.
 module AppLogger
   SECRET_PATTERNS = [
     /AIza[0-9A-Za-z_-]{10,}/,
@@ -21,6 +25,14 @@ module AppLogger
       emit('error', event, io:, **fields)
     end
 
+    # Replaces Gemini, OpenAI/Anthropic, and Bearer token shapes with
+    # `[REDACTED]`.
+    #
+    # Examples:
+    #   AppLogger.redact('Key AIzaSyAbCdEf123456 failed')
+    #   # => 'Key [REDACTED] failed'
+    #   AppLogger.redact('Header Bearer tok_abc123')
+    #   # => 'Header [REDACTED]'
     def redact(value)
       SECRET_PATTERNS.reduce(value.to_s) { |text, pattern| text.gsub(pattern, '[REDACTED]') }
     end

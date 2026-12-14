@@ -5,6 +5,9 @@ require 'pdf-reader'
 require 'stringio'
 
 module Ingestion
+  # Extracts PDF pages at zero vision tokens when the embedded text layer is
+  # clean, and falls back to multimodal PDF transcription when any page fails
+  # `needs_vision?`.
   class PdfExtractor
     MIN_CLEAN_CHARS = 25
     CONTROL_CHAR_PATTERN = /[\x00-\x08\x0B\x0C\x0E-\x1F]/
@@ -14,6 +17,9 @@ module Ingestion
       @llm_provider = llm_provider
     end
 
+    # Returns `{ 'units' => [...], 'vision_calls' => Integer }`.
+    # Sends the whole PDF to vision transcription once if any page triggers
+    # `needs_vision?`, so visual rendering overrides corrupted text streams.
     def extract(raw_bytes:, **_ignored)
       pages = PDF::Reader.new(StringIO.new(raw_bytes.to_s)).pages.map { |p| p.text.to_s }
       return transcribe_via_vision(raw_bytes, pages.size) if pages.any? { |txt| needs_vision?(txt) }
@@ -21,6 +27,10 @@ module Ingestion
       { 'units' => build_text_units(pages), 'vision_calls' => 0 }
     end
 
+    # Returns true when a page's embedded text requires multimodal vision:
+    # - fewer than `MIN_CLEAN_CHARS` characters after stripping whitespace
+    # - control characters or garbled fraction slashes (`//`, `/ +`)
+    # - less than 35% ASCII alphanumeric characters
     def needs_vision?(text)
       stripped = text.strip
       return true if stripped.length < MIN_CLEAN_CHARS || garbled?(stripped)

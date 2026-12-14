@@ -4,11 +4,20 @@ require_relative '../maths/verifier'
 require_relative 'diagnostic_prompts'
 
 module Study
+  # Grades a single Diagnostic turn using deterministic Ruby checks and LLM
+  # rubric evaluation.
   class DiagnosticEvaluator
     def initialize(provider:)
       @provider = provider
     end
 
+    # Evaluates `submission` (`{ answer:, working:, not_sure: }`) against `turn`:
+    # - returns `rubric_rating: 0.0` immediately without calling an LLM when
+    #   `not_sure` is true
+    # - runs `Maths::Verifier.check_answer` first on `maths_problem` turns and
+    #   clamps ratings (`1.0` exact, `0.5` unsimplified, `<= 0.5` otherwise)
+    # - forces `rubric_rating` to `1.0` when `handout_discrepancy_credited` is
+    #   true so handout errors never penalize the student
     def evaluate(mod:, turn:, concept_map:, submission:)
       return not_sure_evaluation if submission[:not_sure]
 

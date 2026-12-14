@@ -4,6 +4,8 @@ require 'time'
 require_relative '../lib/ulid'
 require_relative 'schema'
 
+# Append-only log of student turns stored under `PK = MODULE#<id>`,
+# `SK = ATTEMPT#<iso8601>#<attempt_id>`.
 class Attempt
   attr_accessor :clock, :store
 
@@ -23,6 +25,8 @@ class Attempt
     items.select { |item| item['phase'] == phase.to_s }
   end
 
+  # Writes a new attempt record with `attribute_not_exists(PK)` so existing
+  # turns are never overwritten.
   def append!(module_id:, attrs:)
     now = clock.call.utc
     created_at = now.iso8601(3)

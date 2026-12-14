@@ -7,6 +7,8 @@ require_relative '../app_logger'
 require_relative 'errors'
 
 module LLM
+  # Sends JSON POST requests to LLM endpoints and maps HTTP/network failures to
+  # `LLM::Error` subclasses while logging sanitized error details.
   class HttpTransport
     DEFAULT_TIMEOUT = 60
     HANDSHAKE_TIMEOUT = 5
@@ -15,6 +17,14 @@ module LLM
       Net::ReadTimeout, OpenSSL::SSL::SSLError, SocketError, Timeout::Error
     ].freeze
 
+    # Posts `body` as JSON to `url` and returns the parsed JSON response hash.
+    #
+    # Raises:
+    # - `AuthenticationError` on HTTP 401 or 403
+    # - `RateLimitError` on HTTP 429
+    # - `RequestError` on other non-2xx statuses (including sanitized provider
+    #   error message) or network errors
+    # - `InvalidResponseError` when a 2xx body is not valid JSON
     def post_json(url:, headers:, body:, timeout: DEFAULT_TIMEOUT)
       uri = URI.parse(url)
       response = perform_request(uri, headers, JSON.generate(body), timeout)

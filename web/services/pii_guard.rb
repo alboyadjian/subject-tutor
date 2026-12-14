@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+# Enforces the zero-plaintext-PII storage invariant before DynamoDB writes and
+# CloudWatch log emission.
 module PiiGuard
   FORBIDDEN_PII_KEYS = %w[
     email
@@ -19,6 +21,12 @@ module PiiGuard
   class PlaintextPIIError < StandardError; end
 
   class << self
+    # Recursively checks hashes and arrays and raises `PlaintextPIIError` if any
+    # key matches `FORBIDDEN_PII_KEYS` (case-insensitive).
+    #
+    # Examples:
+    #   PiiGuard.check_payload!({ 'student_tag' => 'SA' }) # => nil
+    #   PiiGuard.check_payload!({ 'email' => 'a@b.com' })  # raises PlaintextPIIError
     def check_payload!(payload, path: '$')
       case payload
       when Hash
@@ -31,6 +39,8 @@ module PiiGuard
       nil
     end
 
+    # Validates `update_expression`, attribute names, and attribute values for
+    # forbidden PII keys, raising `PlaintextPIIError` on any match.
     def check_update!(
       update_expression:,
       expression_attribute_names: nil,
