@@ -29,8 +29,9 @@
         <strong>Your browser helper settings (<code>localStorage</code>):</strong>
         <ul>
           <li>
-            <code>st_feedback_include_context</code> remembers if you checked
-            the box to share your screen text with a Feedback report.
+            <code>st_feedback_include_context</code> starts checked by default
+            and remembers whenever you toggle the box to share your screen text
+            with a Feedback report.
           </li>
           <li>
             <code>st_capstone_draft</code> saves your work-in-progress Capstone
@@ -74,13 +75,20 @@
       </li>
       <li>
         <strong><code>META</code>:</strong>
-        App settings, scrambled allowlist codes, initials counters, and shared
-        daily usage counters (auto-deleted after 30 days).
+        App settings, scrambled allowlist codes, initials counters, shared
+        daily usage counters (auto-deleted after 30 days), and hourly feedback
+        spam-protection counters (up to 10 reports per hour per account ID or
+        scrambled IP hash, auto-deleted after 2 hours).
       </li>
       <li>
         <strong><code>FEEDBACK#</code>:</strong>
-        If you send a Feedback report, we save your message (and Screen context
-        only if you check the consent box).
+        If you send a Feedback report, we save your message in a write-only
+        queue (students cannot view old reports). If you keep the consent box
+        checked, we also save <strong>Screen context</strong> (key study text,
+        page path, app version, and window size, capped at <code>32 KB</code>),
+        while always skipping <code>type="password"</code> fields and anything
+        marked <code>data-feedback-redact</code>. If you uncheck the box, we
+        skip all screen, page path, and window size details completely.
       </li>
     </ul>
   </section>

@@ -8,8 +8,10 @@ require 'sinatra/base'
 
 require_relative 'lib/auth_helpers'
 require_relative 'lib/config'
+require_relative 'lib/feedback_routes'
 require_relative 'lib/markdown'
 require_relative 'lib/oauth'
+require_relative 'models/feedback_report'
 require_relative 'models/privacy_contract'
 require_relative 'models/schema'
 require_relative 'models/store'
@@ -37,9 +39,14 @@ class App < Sinatra::Base
       secure: !Config.local_mode? && !Config.test?
 
   helpers AuthHelpers
+  register FeedbackRoutes
 
   before do
     if %w[POST PUT PATCH DELETE].include?(request.request_method) && !valid_csrf_token?
+      if json_request?
+        json_halt 403, error: 'Invalid CSRF token. Please reload the page and try again.', ok: false
+      end
+
       halt 403, erb(:access_denied, layout: :layout, locals: { reason: 'Invalid CSRF token.' })
     end
   end
@@ -120,5 +127,12 @@ class App < Sinatra::Base
   get '/' do
     @page_title = 'Subject Tutor'
     erb :home, layout: :layout
+  end
+
+  private def render_error_page(page_title, heading, message)
+    @page_title = page_title
+    @error_title = heading
+    @error_message = message
+    erb :error, layout: :layout
   end
 end

@@ -1,0 +1,9 @@
+<section class="card">
+  <h1 class="feedback-item-heading"><%= escape_html(@error_title || 'Something went wrong') %></h1>
+  <p class="feedback-item-error">
+    <%= escape_html(@error_message || 'We could not load that page right now.') %>
+  </p>
+  <p>
+    <a class="btn" href="/">Back to Home</a>
+  </p>
+</section>

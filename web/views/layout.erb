@@ -18,6 +18,7 @@
     src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/contrib/auto-render.min.js"
     crossorigin="anonymous"></script>
   <script type="module" src="/javascripts/app.js"></script>
+  <script type="module" src="/javascripts/feedback.js"></script>
 </head>
 <body>
   <header class="app-header">
@@ -25,7 +26,7 @@
       <a class="brand" href="/">Subject Tutor</a>
       <nav class="header-nav" aria-label="Primary">
         <% if signed_in? %>
-          <span class="greeting">
+          <span class="greeting" data-feedback-redact>
             Hi, <%= escape_html(current_display_name) %>
             (<code><%= escape_html(current_student_tag) %></code>)
           </span>
@@ -49,14 +50,12 @@
       <%= yield %>
     </main>
 
-    <aside class="feedback-rail" id="feedback-rail" aria-label="Feedback report">
-      <section class="feedback-card">
-        <h2>Feedback report</h2>
-        <p class="muted">
-          Spot something confusing or broken? The write-only feedback form will
-          live right here on every screen.
-        </p>
-      </section>
+    <aside
+      class="feedback-rail"
+      id="feedback-rail"
+      aria-label="Feedback report"
+      data-feedback-redact>
+      <%= erb :_feedback_panel, layout: false %>
     </aside>
   </div>
 

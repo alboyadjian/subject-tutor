@@ -57,8 +57,27 @@ RSpec.describe StudentEraser do
       expect(dynamodb_client).to have_received(:update_item).with(
         hash_including(
           expression_attribute_values: { ':erased' => '[erased]' },
-          key: { 'PK' => 'FEEDBACK#fb1', 'SK' => 'META' }
+          key: { 'PK' => 'FEEDBACK#fb1', 'SK' => 'META' },
+          update_expression: 'SET accountId = :erased, studentTag = :erased REMOVE GSI2PK, GSI2SK'
         )
+      )
+    end
+
+    it 'anonymizes FeedbackReport-shaped items returned from GSI2' do
+      feedback_item = {
+        'PK' => 'FEEDBACK#fb_01J00000000000000000000009',
+        'SK' => 'META',
+        'GSI2PK' => "STUDENT##{account_id}",
+        'GSI2SK' => 'FEEDBACK#2026-12-13T14:00:00Z#fb_01J00000000000000000000009'
+      }
+      allow(dynamodb_client).to receive(:query).and_return(
+        query_resp.new([]), query_resp.new([]), query_resp.new([feedback_item])
+      )
+
+      eraser.erase!(student_email)
+
+      expect(dynamodb_client).to have_received(:update_item).with(
+        hash_including(key: { 'PK' => feedback_item['PK'], 'SK' => 'META' })
       )
     end
 

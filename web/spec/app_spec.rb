@@ -142,4 +142,70 @@ RSpec.describe App do
       expect(last_response.body).to include('Student B', 'SA2')
     end
   end
+
+  describe 'every-screen Feedback report panel and POST /feedback' do
+    it 'renders the feedback form on /login and 404 error pages' do
+      get '/login'
+      login_body = last_response.body
+      get '/does-not-exist'
+
+      expect([login_body, last_response.status, last_response.body]).to satisfy do |lb, code, eb|
+        lb.include?('id="feedback-form"') &&
+          lb.include?('/javascripts/feedback.js') &&
+          code == 404 &&
+          eb.include?('id="feedback-form"')
+      end
+    end
+
+    it 'does not expose GET /feedback' do
+      get '/feedback'
+
+      expect(last_response.status).to eq(404)
+    end
+
+    it 'returns 403 JSON on POST /feedback without a valid CSRF token' do
+      post '/feedback', JSON.generate(message: 'Broken'), 'CONTENT_TYPE' => 'application/json'
+
+      expect([last_response.status, JSON.parse(last_response.body)['ok']]).to eq([403, false])
+    end
+
+    it 'rejects filled honeypot submissions without writing to DynamoDB' do
+      post '/feedback',
+           JSON.generate(message: 'Bot', website: 'http://spam.test'),
+           'CONTENT_TYPE' => 'application/json',
+           'HTTP_X_CSRF_TOKEN' => 'tok',
+           'rack.session' => { 'csrf_token' => 'tok' }
+
+      expect(dynamodb_client).not_to have_received(:put_item)
+    end
+
+    it 'persists authenticated feedback with screenContext and returns 201' do
+      allow(dynamodb_client).to receive(:update_item).and_return(update_resp.new({ 'count' => 1 }))
+
+      post '/feedback',
+           JSON.generate(
+             message: 'Diagram is cut off',
+             screenContext: { appVersion: 'dev', items: { prompt: 'Cell' }, path: '/study' }
+           ),
+           'CONTENT_TYPE' => 'application/json',
+           'HTTP_X_CSRF_TOKEN' => 'tok',
+           'rack.session' => {
+             'account_id' => 'google_101', 'csrf_token' => 'tok', 'student_tag' => 'SA'
+           }
+
+      expect([last_response.status, JSON.parse(last_response.body)]).to eq([201, { 'ok' => true }])
+    end
+
+    it 'returns 429 JSON when the hourly feedback rate limit is exceeded' do
+      allow(dynamodb_client).to receive(:update_item).and_return(update_resp.new({ 'count' => 11 }))
+
+      post '/feedback',
+           JSON.generate(message: 'Too fast'),
+           'CONTENT_TYPE' => 'application/json',
+           'HTTP_X_CSRF_TOKEN' => 'tok',
+           'rack.session' => { 'csrf_token' => 'tok' }
+
+      expect(last_response.status).to eq(429)
+    end
+  end
 end

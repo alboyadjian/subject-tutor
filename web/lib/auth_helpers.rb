@@ -44,6 +44,16 @@ module AuthHelpers
     !expected.empty? && !submitted.to_s.empty? && Rack::Utils.secure_compare(expected, submitted)
   end
 
+  def json_request?
+    request.content_type.to_s.include?('application/json') ||
+      request.env['HTTP_ACCEPT'].to_s.include?('application/json')
+  end
+
+  def json_halt(status_code, payload)
+    content_type :json
+    halt status_code, JSON.generate(payload)
+  end
+
   def app_store
     settings.store || Store.new
   end

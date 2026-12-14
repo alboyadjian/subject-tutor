@@ -28,7 +28,8 @@ module PrivacyContract
     {
       id: 'META',
       match: 'META',
-      summary: 'App settings, allowlist digests, initials counters, and 30-day quota counters.'
+      summary: 'App settings, allowlist digests, initials counters, 30-day quotas, ' \
+               'and 2-hour feedback spam counters.'
     },
     {
       id: 'EMAIL_HMAC#',
@@ -48,7 +49,8 @@ module PrivacyContract
     {
       id: 'FEEDBACK#',
       match: 'FEEDBACK#',
-      summary: 'Opt-in Feedback reports and Screen context, anonymized to [erased] on deletion.'
+      summary: 'Write-only Feedback reports and optional Screen context (32 KB cap), ' \
+               'anonymized to [erased] on deletion.'
     }
   ].freeze
 
@@ -77,6 +79,19 @@ module PrivacyContract
       summary: 'Serves KaTeX CSS and JavaScript for maths rendering.' }
   ].freeze
 
+  FEEDBACK_CAPTURE_RULES = [
+    { id: 'feedback_redact_attr', match: 'data-feedback-redact',
+      summary: 'Redacts marked subtrees from Screen context capture.' },
+    { id: 'feedback_password_exclude', match: 'type="password"',
+      summary: 'Hard-excludes password inputs from Screen context capture.' },
+    { id: 'feedback_context_cap', match: '32 KB',
+      summary: 'Caps serialized Screen context JSON at 32 KB.' },
+    { id: 'feedback_rate_limit', match: '10',
+      summary: 'Limits Feedback report submissions to 10 per hour.' },
+    { id: 'feedback_erasure_sentinel', match: '[erased]',
+      summary: 'Anonymizes Feedback reports with [erased] on account deletion.' }
+  ].freeze
+
   class << self
     def all_disclosures
       [
@@ -86,7 +101,8 @@ module PrivacyContract
         # rubocop:disable Naming/VariableNumber
         *S3_PREFIXES.map { |entry| entry.merge(category: :s3) },
         # rubocop:enable Naming/VariableNumber
-        *EXTERNAL_ENDPOINTS.map { |entry| entry.merge(category: :external_endpoint) }
+        *EXTERNAL_ENDPOINTS.map { |entry| entry.merge(category: :external_endpoint) },
+        *FEEDBACK_CAPTURE_RULES.map { |entry| entry.merge(category: :feedback_capture) }
       ]
     end
   end

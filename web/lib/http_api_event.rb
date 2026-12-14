@@ -27,14 +27,24 @@ module HttpApiEvent
       http = (event['requestContext'] || {})['http'] || {}
       server_name, server_port, scheme = server_address(event, headers)
 
-      {
+      rack_core_env(event, http, raw_body).merge(
+        Rack::RACK_URL_SCHEME => scheme,
+        Rack::SERVER_NAME => server_name,
+        Rack::SERVER_PORT => server_port
+      )
+    end
+
+    private def rack_core_env(event, http, raw_body)
+      env = {
         Rack::PATH_INFO => event['rawPath'].to_s.empty? ? '/' : event['rawPath'],
         Rack::QUERY_STRING => event['rawQueryString'].to_s,
         Rack::RACK_ERRORS => $stderr, Rack::RACK_INPUT => StringIO.new(raw_body),
-        Rack::RACK_URL_SCHEME => scheme, Rack::SCRIPT_NAME => '',
-        Rack::REQUEST_METHOD => (http['method'] || event['httpMethod'] || 'GET').upcase,
-        Rack::SERVER_NAME => server_name, Rack::SERVER_PORT => server_port
+        Rack::SCRIPT_NAME => '',
+        Rack::REQUEST_METHOD => (http['method'] || event['httpMethod'] || 'GET').upcase
       }
+      source_ip = http['sourceIp'].to_s.strip
+      env['REMOTE_ADDR'] = source_ip unless source_ip.empty?
+      env
     end
 
     private def server_address(event, headers)

@@ -1,6 +1,6 @@
 <section class="card">
-  <h1>Sign in could not be completed</h1>
-  <p>
+  <h1 class="feedback-item-heading">Sign in could not be completed</h1>
+  <p class="feedback-item-error">
     <% default_reason = 'Your Google account is not on the invite list yet, ' \
                         'or the sign-in check expired.' %>
     <%= escape_html(defined?(reason) && reason ? reason : default_reason) %>

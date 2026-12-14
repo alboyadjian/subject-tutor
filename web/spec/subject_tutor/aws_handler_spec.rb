@@ -101,5 +101,22 @@ RSpec.describe SubjectTutor::AwsHandler do
 
       expect(received_body).to eq('hello=world')
     end
+
+    it 'forwards requestContext.http.sourceIp into REMOTE_ADDR' do
+      received_ip = nil
+      event_with_ip = {
+        'headers' => { 'host' => 'tutor.example.com' },
+        'rawPath' => '/feedback',
+        'requestContext' => { 'http' => { 'method' => 'POST', 'sourceIp' => '203.0.113.42' } }
+      }
+      allow(App).to receive(:call) do |rack_env|
+        received_ip = rack_env['REMOTE_ADDR']
+        [200, { 'content-type' => 'application/json' }, ['{}']]
+      end
+
+      described_class.process(context: nil, event: event_with_ip)
+
+      expect(received_ip).to eq('203.0.113.42')
+    end
   end
 end

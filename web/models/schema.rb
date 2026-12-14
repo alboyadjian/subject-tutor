@@ -33,7 +33,15 @@ module Schema
     def concept_map_sk(version = 'v1') = "CONCEPT_MAP##{version}"
     def mastery_sk(concept_id) = "MASTERY##{concept_id}"
     def feedback_pk(feedback_id) = "FEEDBACK##{feedback_id}"
+    def feedback_meta_sk = 'META'
     def feedback_status_gsi1pk(status_name) = "FEEDBACK_STATUS##{status_name}"
+    def feedback_gsi1sk(created_at, feedback_id) = "#{created_at}##{feedback_id}"
+    def feedback_gsi2sk(created_at, feedback_id) = "FEEDBACK##{created_at}##{feedback_id}"
+
+    def feedback_rate_limit_sk(bucket_key, hour_stamp)
+      "RATE_LIMIT#FEEDBACK##{bucket_key}##{hour_stamp}"
+    end
+
     def s3_student_prefix(account_id) = "students/#{account_id}/"
 
     def assert_no_pii!(payload, path: '$')
