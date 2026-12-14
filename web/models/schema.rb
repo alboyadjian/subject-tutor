@@ -33,6 +33,8 @@ module Schema
     def material_sk(material_id) = "MATERIAL##{material_id}"
     def concept_map_sk(version = 'v1') = "CONCEPT_MAP##{version}"
     def mastery_sk(concept_id) = "MASTERY##{concept_id}"
+    def attempt_sk(timestamp_iso, attempt_id) = "ATTEMPT##{timestamp_iso}##{attempt_id}"
+    def active_turn_sk = 'TURN#active'
     def feedback_pk(feedback_id) = "FEEDBACK##{feedback_id}"
     def feedback_meta_sk = 'META'
     def feedback_status_gsi1pk(status_name) = "FEEDBACK_STATUS##{status_name}"

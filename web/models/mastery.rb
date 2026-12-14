@@ -28,6 +28,19 @@ class Mastery
     records
   end
 
+  def update_concept!(module_id, concept_id, state:, rubric_rating:)
+    raise ArgumentError, "Invalid mastery state: #{state}" unless STATES.include?(state.to_s)
+
+    values = { ':inc' => 1, ':now' => clock.call.utc.iso8601,
+               ':rating' => rubric_rating.to_f, ':st' => state.to_s }
+    key = { Schema::PK => Schema.module_pk(module_id), Schema::SK => Schema.mastery_sk(concept_id) }
+    store.update_item(
+      expression_attribute_names: { '#st' => 'state' }, expression_attribute_values: values, key:,
+      update_expression: 'SET #st = :st, latest_rating = :rating, updated_at = :now ' \
+                         'ADD attempt_count :inc'
+    )
+  end
+
   private def build_mastery(module_id, node, now)
     concept_id = node['concept_id'].to_s
     {
