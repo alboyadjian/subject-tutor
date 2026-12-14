@@ -11,6 +11,7 @@ require_relative 'concept_map_synthesizer'
 require_relative 'markdown_extractor'
 require_relative 'pdf_extractor'
 require_relative 'pptx_extractor'
+require_relative 'unit_checkpoint'
 
 module Ingestion
   # Runs the async material ingestion pipeline for a learning module.
@@ -59,23 +60,23 @@ module Ingestion
     end
 
     private def ingest_one(mod, mat, provider)
+      checkpoint = UnitCheckpoint.for_material(store: @store, mod:, material: mat)
+      cached = checkpoint.fetch_bundle
+      return cached if cached
+
       raw = @store.s3.get_object(bucket: @store.bucket_name, key: mat['raw_s3_key']).body.read
-      extracted = extract_by_type(mod, mat, raw, provider)
-      bundle_key = Schema.s3_normalized_bundle_key(
-        mod['owner_account_id'], mod['module_id'], mat['material_id']
-      )
-      @store.s3.put_object(bucket: @store.bucket_name, key: bundle_key,
-                           body: JSON.generate(extracted), content_type: 'application/json')
+      extracted = extract_by_type(mod, mat, raw, provider, checkpoint)
+      bundle_key = checkpoint.save_bundle!(extracted)
       { bundle_key:, extracted:, material: mat }
     end
 
-    private def extract_by_type(mod, mat, raw_bytes, provider)
+    private def extract_by_type(mod, mat, raw_bytes, provider, checkpoint)
       case File.extname(mat['filename']).downcase
       when '.pdf' then PdfExtractor.new(llm_provider: provider).extract(raw_bytes:)
       when '.pptx'
         PptxExtractor.new(llm_provider: provider, store: @store).extract(
-          account_id: mod['owner_account_id'], material_id: mat['material_id'],
-          module_id: mod['module_id'], raw_bytes:
+          account_id: mod['owner_account_id'], checkpoint:,
+          material_id: mat['material_id'], module_id: mod['module_id'], raw_bytes:
         )
       else MarkdownExtractor.new.extract(raw_bytes:)
       end

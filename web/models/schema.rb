@@ -60,6 +60,11 @@ module Schema
       "#{prefix}modules/#{module_id}/normalized/#{material_id}/assets/#{filename}"
     end
 
+    def s3_normalized_unit_key(account_id, module_id, material_id, unit_index)
+      prefix = s3_student_prefix(account_id)
+      "#{prefix}modules/#{module_id}/normalized/#{material_id}/units/unit_#{unit_index}.json"
+    end
+
     def assert_no_pii!(payload, path: '$')
       PiiGuard.check_payload!(payload, path:)
     end

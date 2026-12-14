@@ -53,3 +53,31 @@ test('pollIngestionStatus navigates once stage leaves ingesting', async () => {
   assert.equal(count, 2);
   assert.equal(navigatedTo, '/modules/mod_1/map');
 });
+
+test('pollIngestionStatus updates #ingest-poll-status with progress_label', async () => {
+  let count = 0;
+  const statusEl = { textContent: '' };
+  const pollEl = {
+    dataset: { statusUrl: '/modules/mod_1/status' },
+    querySelector: (selector) => (selector === '#ingest-poll-status' ? statusEl : null),
+  };
+
+  await pollIngestionStatus(pollEl, {
+    delayMs: 1,
+    fetchFn: async () => {
+      count += 1;
+      if (count === 1) {
+        return {
+          json: async () => ({
+            progress_label: 'Reading deck.pptx (3 of 10 pages ready)…',
+            stage: 'ingesting',
+          }),
+        };
+      }
+      return { json: async () => ({ redirect_url: '/modules/mod_1/map', stage: 'reviewing_map' }) };
+    },
+    navigate: () => {},
+  });
+
+  assert.equal(statusEl.textContent, 'Reading deck.pptx (3 of 10 pages ready)…');
+});

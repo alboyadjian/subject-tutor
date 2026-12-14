@@ -65,7 +65,7 @@
     <% @materials.each do |mat| %>
       <li class="module-item feedback-item-uploaded-material">
         <span><%= escape_html(mat['filename']) %></span>
-        <span class="badge"><%= escape_html(mat['ingestion_status']) %></span>
+        <span class="badge"><%= escape_html(material_status_label(mat)) %></span>
       </li>
     <% end %>
   </ul>

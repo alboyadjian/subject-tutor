@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'ingestion/unit_checkpoint'
+
 module ModuleHelpers
   STAGE_LABELS = {
     'capstone' => 'Capstone', 'complete' => 'Complete', 'diagnostic' => 'Diagnostic',
@@ -8,9 +10,8 @@ module ModuleHelpers
     'reviewing_map' => 'Review Concept map'
   }.freeze
 
-  def stage_label(stage)
-    STAGE_LABELS.fetch(stage.to_s, stage.to_s)
-  end
+  def stage_label(stage) = STAGE_LABELS.fetch(stage.to_s, stage.to_s)
+  def material_status_label(mat) = Ingestion::UnitCheckpoint.status_badge(mat)
 
   def load_dashboard_state
     @subjects = Subject.new(store: app_store).list(current_account_id)
@@ -104,9 +105,10 @@ module ModuleHelpers
     require_signed_in!
     mod = load_owned_module!(params['id'])
     content_type :json
-    redirect_url = stage_redirect_url(mod)
+    mats = mod['stage'] == 'ingesting' ? Material.new(store: app_store).list(mod['module_id']) : nil
+    progress_label = mats ? Ingestion::UnitCheckpoint.progress_label(mats) : nil
     JSON.generate(ingest_error: mod['ingest_error'], module_id: mod['module_id'],
-                  redirect_url:, stage: mod['stage'])
+                  progress_label:, redirect_url: stage_redirect_url(mod), stage: mod['stage'])
   end
 
   def stage_redirect_url(mod)

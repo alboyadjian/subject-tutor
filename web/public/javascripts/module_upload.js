@@ -71,6 +71,9 @@ export async function pollIngestionStatus(pollContainer, options = {}) {
   });
   const delayMs = options.delayMs ?? 2000;
 
+  const statusEl = pollContainer.querySelector ?
+    pollContainer.querySelector('#ingest-poll-status') : null;
+
   while (true) {
     const resp = await fetchFn(statusUrl, {
       credentials: 'same-origin',
@@ -80,6 +83,9 @@ export async function pollIngestionStatus(pollContainer, options = {}) {
     if (data.stage !== 'ingesting') {
       navigate(data.redirect_url);
       return;
+    }
+    if (statusEl && data.progress_label) {
+      statusEl.textContent = data.progress_label;
     }
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }

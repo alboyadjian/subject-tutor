@@ -65,4 +65,29 @@ RSpec.describe Ingestion::PptxExtractor do
               [3, [1, 2, 3], [[4096, :minimal]]]
             )
   end
+
+  it 'resumes from UnitCheckpoint without re-calling vision on completed slides' do
+    # rubocop:disable Naming/VariableNumber
+    mem_store = Store.new(dynamodb: instance_spy(Aws::DynamoDB::Client), s3: s3_client,
+                          table_name: 'st-test')
+    # rubocop:enable Naming/VariableNumber
+    unit_one = { 'asset_keys' => [], 'markdown' => 'S1', 'notes' => '', 'skip_assessment' => false,
+                 'unit_index' => 1 }
+    unit_two = unit_one.merge('markdown' => 'S2', 'unit_index' => 2)
+    s3_client.stub_responses(:get_object, { body: JSON.generate('unit' => unit_one) },
+                             { body: JSON.generate('unit' => unit_two) })
+    checkpoint = Ingestion::UnitCheckpoint.new(
+      account_id: 'g1', module_id: 'm1', store: mem_store,
+      material: { 'completed_units' => { '1' => true, '2' => true }, 'material_id' => 'mat1' }
+    )
+    provider = recording_provider_class.new
+
+    result = described_class.new(llm_provider: provider, store: mem_store).extract(
+      account_id: 'g1', checkpoint:, material_id: 'mat1', module_id: 'm1',
+      raw_bytes: build_multi_image_pptx
+    )
+
+    expect([result['vision_calls'], provider.calls.size,
+            result['units'].map { |u| u['unit_index'] }]).to eq([1, 1, [1, 2, 3]])
+  end
 end

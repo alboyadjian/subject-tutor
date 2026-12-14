@@ -168,4 +168,21 @@ RSpec.describe Ingestion::Pipeline do
       expect(usage_table['STUDENT#g1']['ingestions']).to eq(0)
     end
   end
+
+  it 'reuses cached S3 bundles for already-extracted materials without downloading raw files' do
+    cached_bundle = { 'units' => [{ 'markdown' => 'Cached guide', 'skip_assessment' => false }],
+                      'vision_calls' => 0 }
+    extracted_mat = { 'bundle_s3_key' => 'k1/bundle.json', 'filename' => 'guide.pptx',
+                      'ingestion_status' => 'extracted', 'material_id' => 'mat1',
+                      'raw_s3_key' => 'raw/k1' }
+    allow(dynamodb_client).to receive(:query).and_return(query_resp.new([extracted_mat]))
+    body = s3_body_resp.new(StringIO.new(JSON.generate(cached_bundle)))
+    allow(s3_client).to receive(:get_object).with(bucket: store.bucket_name, key: 'k1/bundle.json')
+                                            .and_return(body)
+
+    described_class.new(llm_provider:, store:).run!(account_id: 'g1', module_id: 'm1')
+
+    expect(s3_client).not_to have_received(:get_object).with(bucket: store.bucket_name,
+                                                             key: 'raw/k1')
+  end
 end
