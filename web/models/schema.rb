@@ -22,6 +22,7 @@ module Schema
     def initials_sk(initials) = "INITIALS##{initials}"
     def email_hmac_pk(hmac_hex) = "EMAIL_HMAC##{hmac_hex}"
     def account_sk = 'ACCOUNT'
+    def study_group_pk(group_id = 'default') = "STUDY_GROUP##{group_id}"
     def student_pk(account_id) = "STUDENT##{account_id}"
     def profile_sk = 'PROFILE'
     def byok_sk = 'BYOK'

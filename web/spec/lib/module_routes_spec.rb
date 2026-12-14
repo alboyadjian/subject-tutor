@@ -117,7 +117,9 @@ RSpec.describe ModuleRoutes do
   end
 
   it 'tags dashboard subject fields for feedback without tagging the static heading' do
-    allow(dynamodb_client).to receive(:query).and_return(query_resp.new([]), query_resp.new([]))
+    allow(dynamodb_client).to receive(:query).and_return(
+      query_resp.new([]), query_resp.new([]), query_resp.new([])
+    )
 
     get '/', {}, 'rack.session' => signed_session
     body = last_response.body
@@ -157,5 +159,32 @@ RSpec.describe ModuleRoutes do
             last_response.body.include?('feedback-item-uploaded-material')]).to eq(
               [200, true, true, true]
             )
+  end
+
+  it 'renders shared modules with a Start Studying button on GET /' do
+    subjects = [{ 'domain' => 'maths', 'subject_id' => 'sub_1', 'title' => 'Maths' }]
+    shared = [{ 'module_id' => 'mod_shared', 'owner_account_id' => 'google_other',
+                'shared' => true, 'stage' => 'diagnostic', 'subject_id' => 'sub_1',
+                'title' => 'Angles' }]
+    allow(dynamodb_client).to receive(:query).and_return(
+      query_resp.new(subjects), query_resp.new([]), query_resp.new(shared)
+    )
+
+    get '/', {}, 'rack.session' => signed_session
+
+    expect([last_response.status, last_response.body.include?('Start Studying'),
+            last_response.body.include?('/modules/mod_shared/join')]).to eq([200, true, true])
+  end
+
+  it 'forks a shared module and redirects on POST /modules/:id/join' do
+    forker = instance_double(SharedModuleForker)
+    allow(SharedModuleForker).to receive(:new).and_return(forker)
+    allow(forker).to receive(:join!).and_return('module_id' => 'mod_forked')
+
+    post '/modules/mod_shared/join', { _csrf: 'tok' }, 'rack.session' => signed_session
+
+    expect([last_response.status, last_response.location]).to eq(
+      [302, 'http://example.org/modules/mod_forked']
+    )
   end
 end

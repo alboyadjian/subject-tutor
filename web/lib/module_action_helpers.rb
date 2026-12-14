@@ -6,8 +6,7 @@ module ModuleActionHelpers
   def handle_presign_upload
     require_signed_in!
     mod = load_owned_module!(params['id'])
-    payload = parse_json_payload
-    result = create_presigned_upload(mod, payload)
+    result = create_presigned_upload(mod, parse_json_payload)
     content_type :json
     JSON.generate(material: result[:material], ok: true, upload_url: result[:upload_url])
   rescue Material::FrozenError => e

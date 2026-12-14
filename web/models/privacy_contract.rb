@@ -4,62 +4,38 @@ module PrivacyContract
   EFFECTIVE_DATE = '2026-12-14'
 
   COOKIES = [
-    {
-      id: 'subject_tutor.session',
-      match: 'subject_tutor.session',
-      summary: 'Signed HttpOnly cookie (14-day TTL) holding display_name in the browser only.'
-    }
+    { id: 'subject_tutor.session', match: 'subject_tutor.session',
+      summary: 'Signed HttpOnly cookie (14-day TTL) holding display_name in the browser only.' }
   ].freeze
 
   LOCAL_STORAGE_KEYS = [
-    {
-      id: 'st_feedback_include_context',
-      match: 'st_feedback_include_context',
-      summary: 'Remembers Screen context sharing consent for Feedback reports.'
-    },
-    {
-      id: 'st_capstone_draft',
-      match: 'st_capstone_draft',
-      summary: 'Saves your work-in-progress Capstone explanation draft in your browser.'
-    }
+    { id: 'st_feedback_include_context', match: 'st_feedback_include_context',
+      summary: 'Remembers Screen context sharing consent for Feedback reports.' },
+    { id: 'st_capstone_draft', match: 'st_capstone_draft',
+      summary: 'Saves your work-in-progress Capstone explanation draft in your browser.' }
   ].freeze
 
   DYNAMODB_ENTITY_FAMILIES = [
-    {
-      id: 'META',
-      match: 'META',
+    { id: 'META', match: 'META',
       summary: 'App settings, allowlist digests, initials counters, 30-day quotas, ' \
-               'and 2-hour feedback spam counters.'
-    },
-    {
-      id: 'EMAIL_HMAC#',
-      match: 'EMAIL_HMAC#',
-      summary: 'Keyed HMAC-SHA256 email digest used to look up parent erasure requests.'
-    },
-    {
-      id: 'STUDENT#',
-      match: 'STUDENT#',
-      summary: 'Account profile (google_<sub>, AB/AB2 tag), subjects, 30-day usage, and BYOK.'
-    },
-    {
-      id: 'MODULE#',
-      match: 'MODULE#',
-      summary: 'Learning modules, material metadata, Concept maps, and Mastery progress.'
-    },
-    {
-      id: 'FEEDBACK#',
-      match: 'FEEDBACK#',
+               'and 2-hour feedback spam counters.' },
+    { id: 'EMAIL_HMAC#', match: 'EMAIL_HMAC#',
+      summary: 'Keyed HMAC-SHA256 email digest used to look up parent erasure requests.' },
+    { id: 'STUDENT#', match: 'STUDENT#',
+      summary: 'Account profile (google_<sub>, AB/AB2 tag), subjects, 30-day usage, and BYOK.' },
+    { id: 'MODULE#', match: 'MODULE#',
+      summary: 'Learning modules, material metadata, Concept maps, and Mastery progress.' },
+    { id: 'STUDY_GROUP#', match: 'STUDY_GROUP#',
+      summary: 'Shared Study group subjects and module listings (titles and topics only, ' \
+               'never student answers or personal info).' },
+    { id: 'FEEDBACK#', match: 'FEEDBACK#',
       summary: 'Write-only Feedback reports and optional Screen context (32 KB cap), ' \
-               'anonymized to [erased] on deletion.'
-    }
+               'anonymized to [erased] on deletion.' }
   ].freeze
 
   S3_PREFIXES = [
-    {
-      id: 'students/<account_id>/',
-      match: 'students/<account_id>/',
-      summary: 'Private encrypted S3 folder for uploaded Materials, bundles, and images.'
-    }
+    { id: 'students/<account_id>/', match: 'students/<account_id>/',
+      summary: 'Private encrypted S3 folder for uploaded Materials, bundles, and images.' }
   ].freeze
 
   EXTERNAL_ENDPOINTS = [

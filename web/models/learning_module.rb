@@ -9,16 +9,13 @@ class LearningModule
   class ForbiddenError < StandardError; end
   class ValidationError < ArgumentError; end
 
-  STAGES = %w[
-    draft ingesting ingest_failed reviewing_map diagnostic gap_filling capstone complete enrichment
-  ].freeze
+  STAGES = %w[draft ingesting ingest_failed reviewing_map diagnostic gap_filling capstone
+              complete enrichment].freeze
   FROZEN_STAGES = %w[diagnostic gap_filling capstone complete enrichment].freeze
 
   attr_accessor :clock, :store
 
-  def self.frozen_materials?(mod)
-    FROZEN_STAGES.include?(mod['stage'])
-  end
+  def self.frozen_materials?(mod) = FROZEN_STAGES.include?(mod['stage'])
 
   def initialize(store:, clock: -> { Time.now.utc })
     self.clock = clock
@@ -43,13 +40,16 @@ class LearningModule
     raise ForbiddenError, 'You do not have access to this learning module.'
   end
 
-  def create!(account_id:, subject:, title:)
+  def create!(account_id:, subject:, title:, shared: true, source_module_id: nil)
     cleaned_title = title.to_s.strip
     raise ValidationError, 'Module title is required.' if cleaned_title.empty?
 
     now = clock.call.utc
     module_id = "mod_#{Ulid.generate(time: now)}"
-    record = build_record(account_id:, module_id:, now:, subject:, title: cleaned_title)
+    record = build_record(
+      account_id:, module_id:, now:, shared: shared == true,
+      source_module_id:, subject:, title: cleaned_title
+    )
     store.put_item(record)
     record
   end
@@ -58,13 +58,8 @@ class LearningModule
     raise ValidationError, "Invalid stage: #{stage}" unless STAGES.include?(stage)
 
     values = { ':now' => clock.call.utc.iso8601, ':stage' => stage }
-    expr = 'SET stage = :stage, updated_at = :now'
-    expr = append_ingest_error(expr, values, error_message)
-    store.update_item(
-      expression_attribute_values: values,
-      key: { Schema::PK => Schema.module_pk(module_id), Schema::SK => Schema.module_meta_sk },
-      update_expression: expr
-    )
+    expr = append_ingest_error('SET stage = :stage, updated_at = :now', values, error_message)
+    update_meta_item(module_id, expr, values)
   end
 
   def record_diagnostic_complete!(
@@ -91,36 +86,46 @@ class LearningModule
 
   private def append_subscores(expr, values, content_score:, skill_score:)
     parts = [expr]
-    unless content_score.nil?
-      values[':cs'] = content_score.to_i
-      parts << 'diagnostic_content_score = :cs'
-    end
-    unless skill_score.nil?
-      values[':ss'] = skill_score.to_i
-      parts << 'diagnostic_skill_score = :ss'
+    { ':cs' => ['diagnostic_content_score', content_score],
+      ':ss' => ['diagnostic_skill_score', skill_score] }.each do |placeholder, (attr, val)|
+      next unless val
+
+      values[placeholder] = val.to_i
+      parts << "#{attr} = #{placeholder}"
     end
     parts.join(', ')
   end
 
   private def append_ingest_error(expr, values, error_message)
-    if error_message
-      values[':err'] = error_message.to_s[0, 500]
-      "#{expr}, ingest_error = :err"
-    else
-      "#{expr} REMOVE ingest_error"
-    end
+    return "#{expr} REMOVE ingest_error" unless error_message
+
+    values[':err'] = error_message.to_s[0, 500]
+    "#{expr}, ingest_error = :err"
   end
 
-  private def build_record(account_id:, module_id:, now:, subject:, title:)
-    created_at = now.iso8601
+  private def build_record(attrs)
+    created_at = attrs[:now].iso8601
+    base_record(attrs, created_at).merge(shared_fields(attrs, created_at)).compact
+  end
+
+  private def base_record(attrs, created_at)
+    subject = attrs[:subject]
     {
-      Schema::PK => Schema.module_pk(module_id), Schema::SK => Schema.module_meta_sk,
-      Schema::GSI1PK => Schema.student_pk(account_id),
+      Schema::PK => Schema.module_pk(attrs[:module_id]), Schema::SK => Schema.module_meta_sk,
+      Schema::GSI1PK => Schema.student_pk(attrs[:account_id]),
       Schema::GSI1SK => Schema.module_gsi1sk(subject['subject_id'], created_at),
       'active_concept_map_version' => 'v1', 'created_at' => created_at,
-      'domain' => subject['domain'], 'module_id' => module_id,
-      'owner_account_id' => account_id, 'stage' => 'draft',
-      'subject_id' => subject['subject_id'], 'title' => title, 'updated_at' => created_at
+      'domain' => subject['domain'], 'module_id' => attrs[:module_id],
+      'owner_account_id' => attrs[:account_id], 'stage' => 'draft',
+      'subject_id' => subject['subject_id'], 'title' => attrs[:title], 'updated_at' => created_at
     }
+  end
+
+  private def shared_fields(attrs, created_at)
+    fields = { 'shared' => attrs[:shared], 'source_module_id' => attrs[:source_module_id] }
+    return fields unless attrs[:shared] && attrs[:source_module_id].nil?
+
+    fields.merge(Schema::GSI2PK => Schema.study_group_pk,
+                 Schema::GSI2SK => Schema.module_gsi1sk(attrs[:subject]['subject_id'], created_at))
   end
 end

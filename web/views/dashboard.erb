@@ -25,7 +25,8 @@
           <span class="badge"><%= escape_html(subject['domain']) %></span>
         </h2>
         <% mods = @modules_by_subject[subject['subject_id']] || [] %>
-        <% if mods.empty? %>
+        <% shared_mods = (@shared_modules_by_subject || {})[subject['subject_id']] || [] %>
+        <% if mods.empty? && shared_mods.empty? %>
           <p class="muted">
             No modules yet.
             <a href="/modules/new?subject_id=<%= escape_html(subject['subject_id']) %>">
@@ -47,6 +48,23 @@
                     Diagnostic: <%= mod['diagnostic_score'] ? "#{escape_html(mod['diagnostic_score'])}%" : '—' %>
                     → Capstone: <%= mod['best_capstone_score'] ? "#{escape_html(mod['best_capstone_score'])}%" : '—' %>
                   </span>
+                <% end %>
+              </li>
+            <% end %>
+            <% shared_mods.each do |mod| %>
+              <li class="module-item">
+                <div>
+                  <strong><%= escape_html(mod['title']) %></strong>
+                  <span class="badge">Shared</span>
+                  <% if mod['stage'] == 'ingesting' %>
+                    <span class="badge"><%= escape_html(stage_label(mod['stage'])) %></span>
+                  <% end %>
+                </div>
+                <% unless mod['stage'] == 'ingesting' %>
+                  <form method="post" action="/modules/<%= escape_html(mod['module_id']) %>/join">
+                    <input type="hidden" name="_csrf" value="<%= escape_html(csrf_token) %>">
+                    <button type="submit" class="btn btn-secondary">Start Studying</button>
+                  </form>
                 <% end %>
               </li>
             <% end %>

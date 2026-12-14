@@ -2,14 +2,13 @@
 
 require_relative 'ingestion/source_note_sanitizer'
 require_relative 'ingestion/unit_checkpoint'
+require_relative '../services/shared_module_forker'
 
 module ModuleHelpers
-  STAGE_LABELS = {
-    'capstone' => 'Capstone', 'complete' => 'Complete', 'diagnostic' => 'Diagnostic',
-    'draft' => 'Draft', 'enrichment' => 'Enrichment', 'gap_filling' => 'Gap-filling',
-    'ingest_failed' => 'Needs retry', 'ingesting' => 'Preparing…',
-    'reviewing_map' => 'Review Concept map'
-  }.freeze
+  STAGE_LABELS = { 'capstone' => 'Capstone', 'complete' => 'Complete', 'diagnostic' => 'Diagnostic',
+                   'draft' => 'Draft', 'enrichment' => 'Enrichment', 'gap_filling' => 'Gap-filling',
+                   'ingest_failed' => 'Needs retry', 'ingesting' => 'Preparing…',
+                   'reviewing_map' => 'Review Concept map' }.freeze
 
   def stage_label(stage) = STAGE_LABELS.fetch(stage.to_s, stage.to_s)
   def material_status_label(mat) = Ingestion::UnitCheckpoint.status_badge(mat)
@@ -19,9 +18,10 @@ module ModuleHelpers
   end
 
   def load_dashboard_state
-    @subjects = Subject.new(store: app_store).list(current_account_id)
-    modules = LearningModule.new(store: app_store).list_for_student(current_account_id)
-    @modules_by_subject = modules.group_by { |mod| mod['subject_id'] }
+    state = SharedModuleForker.dashboard_state(store: app_store, account_id: current_account_id)
+    @subjects, @modules_by_subject, @shared_modules_by_subject = state.values_at(
+      :subjects, :modules_by_subject, :shared_modules_by_subject
+    )
     @page_title = 'Dashboard — Subject Tutor'
   end
 
