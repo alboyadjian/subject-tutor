@@ -35,39 +35,28 @@
       placeholder="Tell us what looked confusing or broken..."></textarea>
 
     <div id="feedback-consent-group" class="feedback-consent-group" hidden>
-      <div class="feedback-consent-row">
-        <label class="feedback-consent">
-          <input
-            id="feedback-include-context"
-            type="checkbox"
-            name="include_context"
-            checked>
-          <span>Include what's on my screen</span>
-        </label>
-        <button
-          id="feedback-context-info-btn"
-          type="button"
-          class="feedback-info-btn"
-          aria-expanded="false"
-          aria-controls="feedback-context-explainer"
-          aria-label="What gets shared when this box is checked?">
-          <span aria-hidden="true">i</span>
-        </button>
-      </div>
-
-      <div
-        id="feedback-context-explainer"
-        class="feedback-context-explainer"
-        role="region"
-        aria-label="What gets shared"
-        hidden>
-        We never share your name, email, passwords, or a picture of your screen.
-        Only the highlighted study boxes on this page (plus the page address and
-        window size) are sent so we can fix bugs.
-      </div>
+      <label class="feedback-consent">
+        <input
+          id="feedback-include-context"
+          type="checkbox"
+          name="include_context"
+          checked>
+        <span>Include what's on my screen</span>
+      </label>
     </div>
 
     <button type="submit" class="btn feedback-submit">Send feedback</button>
+
+    <div
+      id="feedback-context-explainer"
+      class="feedback-context-explainer"
+      role="region"
+      aria-label="What gets shared"
+      hidden>
+      We never share your name, email, passwords, or a picture of your screen.
+      Only the highlighted study boxes on this page (plus the page address and
+      window size) are sent so we can fix bugs.
+    </div>
 
     <p
       id="feedback-status"

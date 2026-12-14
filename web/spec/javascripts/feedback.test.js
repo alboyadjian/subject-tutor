@@ -216,17 +216,21 @@ test('initFeedbackForm preserves textarea and shows inline error on failed respo
   assert.equal(status.textContent, 'Too many feedback reports right now.');
 });
 
-test('initFeedbackForm hides consent group and omits screenContext when zero capturable items exist', async () => {
+test('initFeedbackForm hides consent and explainer when zero capturable items exist', async () => {
   const doc = new FakeDocument();
   const storage = createMemoryStorage();
   const form = doc.createElement('form', { 'action': '/feedback', 'data-app-version': 'test@1' });
   const csrf = doc.createElement('input', { name: '_csrf', type: 'hidden', value: 'csrf123' });
   const message = doc.createElement('textarea', { id: 'feedback-message' });
   const consentGroup = doc.createElement('div', { id: 'feedback-consent-group', hidden: '' });
+  const consentLabel = doc.createElement('label', { class: 'feedback-consent' });
   const checkbox = doc.createElement('input', { id: 'feedback-include-context', type: 'checkbox' });
+  const submit = doc.createElement('button', { type: 'submit' });
+  const explainer = doc.createElement('div', { id: 'feedback-context-explainer', hidden: '' });
   const status = doc.createElement('p', { id: 'feedback-status' });
-  consentGroup.append(checkbox);
-  form.append(csrf, message, consentGroup, status);
+  consentLabel.append(checkbox);
+  consentGroup.append(consentLabel);
+  form.append(csrf, message, consentGroup, submit, explainer, status);
 
   const redactedOnly = doc.createElement('div', {
     'class': 'feedback-item-secret',
@@ -248,7 +252,13 @@ test('initFeedbackForm hides consent group and omits screenContext when zero cap
   });
 
   assert.equal(consentGroup.hidden, true);
+  assert.equal(explainer.hidden, true);
   assert.equal(storage.getItem(CONSENT_STORAGE_KEY), null);
+
+  await message.dispatchEvent({ type: 'focus' });
+  await consentLabel.dispatchEvent({ type: 'mouseenter' });
+  assert.equal(explainer.hidden, true);
+  assert.equal(redactedOnly.classList.contains(HIGHLIGHT_CLASS), false);
 
   message.value = 'Typo on privacy page';
   await form.dispatchEvent({ preventDefault() {}, type: 'submit' });
@@ -258,23 +268,19 @@ test('initFeedbackForm hides consent group and omits screenContext when zero cap
   assert.deepEqual(Object.keys(calls[0]).sort(), ['_csrf', 'message', 'website']);
 });
 
-test('initFeedbackForm reveals consent group, toggles explainer, highlights capturable items, and clears on Escape/submit', async () => {
-  const doc = new FakeDocument();
-  const storage = createMemoryStorage();
+function createContextTestDom(doc) {
   const form = doc.createElement('form', { action: '/feedback' });
   const csrf = doc.createElement('input', { name: '_csrf', type: 'hidden', value: 'csrf123' });
   const message = doc.createElement('textarea', { id: 'feedback-message' });
   const consentGroup = doc.createElement('div', { id: 'feedback-consent-group', hidden: '' });
+  const consentLabel = doc.createElement('label', { class: 'feedback-consent' });
   const checkbox = doc.createElement('input', { id: 'feedback-include-context', type: 'checkbox' });
-  const infoBtn = doc.createElement('button', {
-    'aria-expanded': 'false',
-    'id': 'feedback-context-info-btn',
-    'type': 'button',
-  });
+  const submit = doc.createElement('button', { type: 'submit' });
   const explainer = doc.createElement('div', { id: 'feedback-context-explainer', hidden: '' });
   const status = doc.createElement('p', { id: 'feedback-status' });
-  consentGroup.append(checkbox, infoBtn, explainer);
-  form.append(csrf, message, consentGroup, status);
+  consentLabel.append(checkbox);
+  consentGroup.append(consentLabel);
+  form.append(csrf, message, consentGroup, submit, explainer, status);
 
   const capturable = doc.createElement('p', { class: 'feedback-item-prompt' });
   capturable.append('Explain osmosis.');
@@ -285,6 +291,22 @@ test('initFeedbackForm reveals consent group, toggles explainer, highlights capt
   redacted.append('Secret');
   doc.body.append(capturable, redacted, form);
 
+  return { capturable, checkbox, consentGroup, consentLabel, explainer, form, message, redacted };
+}
+
+test('initFeedbackForm shows explainer when checked and highlights on textarea focus', async () => {
+  const doc = new FakeDocument();
+  const storage = createMemoryStorage();
+  const {
+    capturable,
+    consentGroup,
+    consentLabel,
+    explainer,
+    form,
+    message,
+    redacted,
+  } = createContextTestDom(doc);
+
   initFeedbackForm(form, {
     fetchFn: async () => ({ json: async () => ({ ok: true }), ok: true }),
     rootDocument: doc,
@@ -292,24 +314,85 @@ test('initFeedbackForm reveals consent group, toggles explainer, highlights capt
   });
 
   assert.equal(consentGroup.hidden, false);
-  assert.equal(explainer.hidden, true);
-
-  await infoBtn.dispatchEvent({ type: 'click' });
   assert.equal(explainer.hidden, false);
-  assert.equal(infoBtn.getAttribute('aria-expanded'), 'true');
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
+
+  await message.dispatchEvent({ type: 'focus' });
+  assert.equal(explainer.hidden, false);
   assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), true);
   assert.equal(redacted.classList.contains(HIGHLIGHT_CLASS), false);
 
-  await doc.dispatchEvent({ key: 'Escape', type: 'keydown' });
-  assert.equal(explainer.hidden, true);
-  assert.equal(infoBtn.getAttribute('aria-expanded'), 'false');
+  await message.dispatchEvent({ type: 'blur' });
+  assert.equal(explainer.hidden, false);
   assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
 
-  await infoBtn.dispatchEvent({ type: 'click' });
-  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), true);
+  await consentLabel.dispatchEvent({ type: 'mouseenter' });
+  assert.equal(explainer.hidden, false);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
 
   message.value = 'Looks good';
   await form.dispatchEvent({ preventDefault() {}, type: 'submit' });
+  assert.equal(explainer.hidden, false);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
+});
+
+test('initFeedbackForm hides explainer when unchecked and previews on hover', async () => {
+  const doc = new FakeDocument();
+  const storage = createMemoryStorage();
+  const {
+    capturable,
+    checkbox,
+    consentLabel,
+    explainer,
+    form,
+    message,
+    redacted,
+  } = createContextTestDom(doc);
+
+  initFeedbackForm(form, {
+    fetchFn: async () => ({ json: async () => ({ ok: true }), ok: true }),
+    rootDocument: doc,
+    storage,
+  });
+
+  await consentLabel.dispatchEvent({ type: 'mouseenter' });
+  checkbox.checked = false;
+  await checkbox.dispatchEvent({ type: 'change' });
+  assert.equal(storage.getItem(CONSENT_STORAGE_KEY), 'false');
+  assert.equal(explainer.hidden, true);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
+
+  await message.dispatchEvent({ type: 'focus' });
+  assert.equal(explainer.hidden, true);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
+  await message.dispatchEvent({ type: 'blur' });
+
+  await consentLabel.dispatchEvent({ type: 'mouseenter' });
+  assert.equal(explainer.hidden, false);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), true);
+  assert.equal(redacted.classList.contains(HIGHLIGHT_CLASS), false);
+
+  await consentLabel.dispatchEvent({ type: 'mouseleave' });
+  assert.equal(explainer.hidden, true);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
+
+  await consentLabel.dispatchEvent({ type: 'mouseenter' });
+  checkbox.checked = true;
+  await checkbox.dispatchEvent({ type: 'change' });
+  assert.equal(explainer.hidden, false);
+  assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
+});
+
+test('initFeedbackForm respects persisted unchecked preference on load', () => {
+  const doc = new FakeDocument();
+  const storage = createMemoryStorage();
+  storage.setItem(CONSENT_STORAGE_KEY, 'false');
+  const { capturable, checkbox, consentGroup, explainer, form } = createContextTestDom(doc);
+
+  initFeedbackForm(form, { rootDocument: doc, storage });
+
+  assert.equal(consentGroup.hidden, false);
+  assert.equal(checkbox.checked, false);
   assert.equal(explainer.hidden, true);
   assert.equal(capturable.classList.contains(HIGHLIGHT_CLASS), false);
 });

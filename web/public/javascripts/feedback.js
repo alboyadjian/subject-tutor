@@ -468,11 +468,12 @@ function setStatusMessage(statusEl, text, tone) {
 }
 
 /**
- * Wires consent visibility, info-explainer highlighting, and async submission
- * onto the every-screen Feedback report form.
+ * Wires consent visibility, focus-driven screen highlighting, hover preview
+ * when unchecked, and async submission onto the every-screen Feedback report form.
  *
- * Hides `#feedback-consent-group` and omits `screenContext` on pages with zero
- * non-redacted `.feedback-item-*` elements, without altering `localStorage`.
+ * Hides `#feedback-consent-group` and `#feedback-context-explainer` and omits
+ * `screenContext` on pages with zero non-redacted `.feedback-item-*` elements,
+ * without altering `localStorage`.
  *
  * @param {?Element} form Feedback form element; no-ops when null.
  * @param {object=} options Dependency overrides for tests.
@@ -498,7 +499,7 @@ export function initFeedbackForm(form, options = {}) {
   const textarea = form.querySelector('#feedback-message');
   const consentGroup = form.querySelector('#feedback-consent-group');
   const checkbox = form.querySelector('#feedback-include-context');
-  const infoButton = form.querySelector('#feedback-context-info-btn');
+  const consentTarget = form.querySelector('.feedback-consent') || checkbox;
   const explainer = form.querySelector('#feedback-context-explainer');
   const csrfInput = form.querySelector('input[name="_csrf"]');
   const honeypotInput = form.querySelector('input[name="website"]');
@@ -506,44 +507,66 @@ export function initFeedbackForm(form, options = {}) {
   const statusEl = form.querySelector('#feedback-status');
 
   const hasCapturableItems = () => findCapturableElements(rootDocument).length > 0;
-  const setExplainerOpen = (open) => {
-    if (explainer) {
-      explainer.hidden = !open;
-    }
-    if (infoButton && typeof infoButton.setAttribute === 'function') {
-      infoButton.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    setScreenContextHighlight(rootDocument, open);
-  };
+  let textareaFocused = Boolean(
+    textarea && rootDocument && rootDocument.activeElement === textarea
+  );
+  let consentHovered = false;
 
-  if (consentGroup) {
-    consentGroup.hidden = !hasCapturableItems();
-  }
+  const syncContextUi = () => {
+    const capturable = hasCapturableItems();
+    if (consentGroup) {
+      consentGroup.hidden = !capturable;
+    }
+
+    const checked = checkbox ? Boolean(checkbox.checked) : true;
+    const showExplainer = capturable && (checked || consentHovered);
+    const showHighlight = capturable && (
+      (checked && textareaFocused) || (!checked && consentHovered)
+    );
+
+    if (explainer) {
+      explainer.hidden = !showExplainer;
+    }
+    setScreenContextHighlight(rootDocument, showHighlight);
+  };
 
   if (checkbox) {
     checkbox.checked = readConsentPreference(storage);
     checkbox.addEventListener('change', () => {
       writeConsentPreference(storage, Boolean(checkbox.checked));
+      consentHovered = false;
+      syncContextUi();
     });
   }
 
-  if (infoButton && explainer) {
-    infoButton.addEventListener('click', () => {
-      setExplainerOpen(Boolean(explainer.hidden));
+  if (textarea) {
+    textarea.addEventListener('focus', () => {
+      textareaFocused = true;
+      syncContextUi();
+    });
+    textarea.addEventListener('blur', () => {
+      textareaFocused = false;
+      syncContextUi();
     });
   }
 
-  if (rootDocument && typeof rootDocument.addEventListener === 'function') {
-    rootDocument.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && explainer && !explainer.hidden) {
-        setExplainerOpen(false);
-      }
+  if (consentTarget) {
+    consentTarget.addEventListener('mouseenter', () => {
+      consentHovered = true;
+      syncContextUi();
+    });
+    consentTarget.addEventListener('mouseleave', () => {
+      consentHovered = false;
+      syncContextUi();
     });
   }
+
+  syncContextUi();
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    setExplainerOpen(false);
+    consentHovered = false;
+    syncContextUi();
     const rawMessage = textarea ? textarea.value : '';
     const trimmed = String(rawMessage || '').trim();
 

@@ -152,8 +152,9 @@ RSpec.describe App do
       expect([login_body, last_response.status, last_response.body]).to satisfy do |lb, code, eb|
         lb.include?('id="feedback-form"') &&
           lb.include?('id="feedback-consent-group"') &&
-          lb.include?('id="feedback-context-info-btn"') &&
+          !lb.include?('id="feedback-context-info-btn"') &&
           lb.include?('id="feedback-context-explainer"') &&
+          lb.index('id="feedback-context-explainer"') > lb.index('Send feedback') &&
           lb.include?('/javascripts/feedback.js') &&
           code == 404 &&
           eb.include?('id="feedback-form"')
