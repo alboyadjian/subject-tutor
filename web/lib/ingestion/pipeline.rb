@@ -42,16 +42,19 @@ module Ingestion
 
     private def execute_ingestion(account_id, module_id)
       mod = LearningModule.new(store: @store).find_owned!(module_id, account_id:)
-      provider = resolve_provider(account_id)
-      bundles = Material.new(store: @store).list(module_id).map { |m| ingest_one(mod, m, provider) }
-      synthesized = synthesize_map(mod, bundles, provider)
+      extraction_provider = resolve_provider(account_id, operation: :extraction)
+      synthesis_provider = resolve_provider(account_id, operation: :ingestion)
+      bundles = Material.new(store: @store).list(module_id).map do |mat|
+        ingest_one(mod, mat, extraction_provider)
+      end
+      synthesized = synthesize_map(mod, bundles, synthesis_provider)
       finalize_module!(mod, bundles, synthesized)
       [bundles, synthesized]
     end
 
-    private def resolve_provider(account_id)
+    private def resolve_provider(account_id, operation:)
       @llm_provider || LLM::Resolver.for_student(
-        account_id, operation: :ingestion, store: @store, transport: @transport
+        account_id, operation:, store: @store, transport: @transport
       )
     end
 

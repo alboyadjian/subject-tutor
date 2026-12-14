@@ -32,13 +32,21 @@ module SubjectTutor
       # - HTTP API v2 events convert via `HttpApiEvent.to_rack_env`
       def process(event:, **_lambda_metadata)
         normalized_event = stringify_keys(event)
-        if normalized_event['job_type']
-          Jobs::Runner.execute_event(normalized_event)
-          return { 'job_type' => normalized_event['job_type'], 'ok' => true }
-        end
+        return process_job_event(normalized_event) if normalized_event['job_type']
 
         status, headers, body = App.call(HttpApiEvent.to_rack_env(normalized_event))
         build_response(status, headers, collect_body(body))
+      end
+
+      # `Ingestion::Pipeline#run!` already logs and persists `ingest_failed`, so
+      # catching `StandardError` here stops AWS Lambda from retrying async jobs.
+      private def process_job_event(event)
+        Jobs::Runner.execute_event(event)
+        { 'job_type' => event['job_type'], 'ok' => true }
+      rescue ArgumentError
+        raise
+      rescue StandardError => e
+        { 'error' => e.class.name, 'job_type' => event['job_type'], 'ok' => false }
       end
 
       private def collect_body(body)

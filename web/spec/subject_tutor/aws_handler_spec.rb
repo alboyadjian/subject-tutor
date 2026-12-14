@@ -129,5 +129,26 @@ RSpec.describe SubjectTutor::AwsHandler do
 
       expect(response).to eq('job_type' => 'ingest_module', 'ok' => true)
     end
+
+    it 'returns ok: false without re-raising when an async job fails with StandardError' do
+      allow(Jobs::Runner).to receive(:execute_event).and_raise(LLM::RequestError, 'HTTP 503')
+
+      response = described_class.process(
+        context: nil,
+        event: { 'job_type' => 'ingest_module', 'payload' => { 'module_id' => 'm1' } }
+      )
+
+      expect(response).to eq(
+        'error' => 'LLM::RequestError', 'job_type' => 'ingest_module', 'ok' => false
+      )
+    end
+
+    it 're-raises ArgumentError for unknown async job_type values' do
+      allow(Jobs::Runner).to receive(:execute_event).and_raise(ArgumentError, 'Unknown job_type')
+
+      expect do
+        described_class.process(context: nil, event: { 'job_type' => 'bogus', 'payload' => {} })
+      end.to raise_error(ArgumentError)
+    end
   end
 end

@@ -174,4 +174,21 @@ RSpec.describe StudyRoutes do
 
     expect(last_response.status).to eq(409)
   end
+
+  it 'returns 429 JSON when UsageLimiter::QuotaExceededError is raised on /study/respond' do
+    allow(dynamodb_client).to receive(:get_item).and_return(get_resp.new(diag_mod))
+    diag_service = instance_double(Study::Diagnostic)
+    allow(Study::Diagnostic).to receive(:new).and_return(diag_service)
+    allow(diag_service).to receive(:submit_answer!).and_raise(
+      UsageLimiter::QuotaExceededError.new('Daily limit hit.', current: 151, limit: 150,
+                                                               metric: :study_turns,
+                                                               scope: :student)
+    )
+
+    post '/modules/m1/study/respond', JSON.generate(student_answer: '3/4'),
+         'CONTENT_TYPE' => 'application/json', 'HTTP_X_CSRF_TOKEN' => 'tok',
+         'rack.session' => signed_session
+
+    expect([last_response.status, JSON.parse(last_response.body)['ok']]).to eq([429, false])
+  end
 end

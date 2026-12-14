@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 module LLM
+  # Wraps an LLM provider with pre-flight quota checks (`UsageLimiter#check!`)
+  # and post-success accounting (`UsageLimiter#record!`) across three
+  # operations:
+  # - `:study_turn` checks and records 1 study turn plus response tokens
+  # - `:extraction` checks `ingestions: 1` pre-flight and records response tokens
+  # - `:ingestion` checks `ingestions: 1` pre-flight and records `ingestions: 1`
+  #   plus response tokens
   class RateLimitedProvider
     attr_reader :account_id, :operation, :provider, :usage_limiter
 
@@ -29,14 +36,26 @@ module LLM
     end
 
     private def run_with_quota
-      usage_limiter.consume!(
-        account_id:,
-        ingestions: operation == :ingestion ? 1 : 0,
-        study_turns: operation == :study_turn ? 1 : 0
-      )
+      usage_limiter.check!(account_id:, **check_deltas)
       response = yield
-      usage_limiter.record_tokens!(account_id:, tokens: response.usage[:total_tokens])
+      usage_limiter.record!(account_id:, **record_deltas(response))
       response
+    end
+
+    private def check_deltas
+      ingestion_op? ? { ingestions: 1, study_turns: 0 } : { ingestions: 0, study_turns: 1 }
+    end
+
+    private def record_deltas(response)
+      {
+        estimated_tokens: response.usage[:total_tokens].to_i,
+        ingestions: operation.to_sym == :ingestion ? 1 : 0,
+        study_turns: operation.to_sym == :study_turn ? 1 : 0
+      }
+    end
+
+    private def ingestion_op?
+      %i[extraction ingestion].include?(operation.to_sym)
     end
   end
 end

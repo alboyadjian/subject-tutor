@@ -112,4 +112,60 @@ RSpec.describe Ingestion::Pipeline do
 
     expect(missing).to eq([])
   end
+
+  describe 'quota accounting with LLM::Resolver' do
+    let(:transport) { instance_double(LLM::HttpTransport) }
+    let(:usage_table) { Hash.new { |h, k| h[k] = { 'estimated_tokens' => 0, 'ingestions' => 0 } } }
+
+    before do
+      ENV['GEMINI_API_KEY'] = 'op-gem-key'
+      allow(dynamodb_client).to receive(:get_item) do |args|
+        pk = args[:key]['PK']
+        sk = args[:key]['SK']
+        item = if pk == 'MODULE#m1'
+                 mod
+               elsif sk.start_with?('USAGE#')
+                 usage_table[pk]
+               end
+        get_resp.new(item)
+      end
+      allow(dynamodb_client).to receive(:update_item) do |args|
+        pk = args[:key]['PK']
+        vals = args[:expression_attribute_values] || {}
+        usage_table[pk]['ingestions'] += vals[':ingestions'].to_i
+        usage_table[pk]['estimated_tokens'] += vals[':tokens'].to_i
+        Struct.new(:attributes).new(usage_table[pk])
+      end
+    end
+
+    after { ENV.delete('GEMINI_API_KEY') }
+
+    it 'counts 1 ingestion across multiple vision calls and 1 synthesis call' do
+      synth_text = JSON.generate(synth_data)
+      allow(transport).to receive(:post_json).and_return(
+        { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => 'Transcribed' }] } }] },
+        { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => 'Transcribed' }] } }] },
+        { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => synth_text }] } }] }
+      )
+
+      described_class.new(store:, transport:).run!(account_id: 'g1', module_id: 'm1')
+
+      expect(usage_table['STUDENT#g1']['ingestions']).to eq(1)
+    end
+
+    it 'counts 0 ingestions when synthesis raises LLM::RequestError' do
+      allow(transport).to receive(:post_json).and_return(
+        { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => 'Transcribed' }] } }] },
+        { 'candidates' => [{ 'content' => { 'parts' => [{ 'text' => 'Transcribed' }] } }] }
+      )
+      allow(transport).to receive(:post_json).and_raise(LLM::RequestError, 'HTTP 503')
+
+      begin
+        described_class.new(store:, transport:).run!(account_id: 'g1', module_id: 'm1')
+      rescue LLM::RequestError
+        nil
+      end
+      expect(usage_table['STUDENT#g1']['ingestions']).to eq(0)
+    end
+  end
 end

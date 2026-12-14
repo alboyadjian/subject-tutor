@@ -33,12 +33,16 @@ RSpec.describe LLM::Resolver do
 
       study_turn = described_class.for_student('google_1', operation: :study_turn, store:,
                                                            transport:)
+      extraction = described_class.for_student('google_1', operation: :extraction, store:,
+                                                           transport:)
       ingestion = described_class.for_student('google_1', operation: :ingestion, store:,
                                                           transport:)
 
-      expect([study_turn.class, study_turn.model, ingestion.model]).to eq(
-        [LLM::RateLimitedProvider, 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
-      )
+      expect([study_turn.class, study_turn.model, extraction.operation, extraction.model,
+              ingestion.model]).to eq(
+                [LLM::RateLimitedProvider, 'gemini-3.5-flash-lite', :extraction,
+                 'gemini-4-hydrogen', 'gemini-4-hydrogen']
+              )
     ensure
       ENV.delete('GEMINI_API_KEY')
     end

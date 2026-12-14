@@ -37,7 +37,7 @@ module StudyRoutes
       @turn = @session['current_turn']
       @page_title = "#{@mod['title']} — #{StudyRouteSupport::PHASE_TITLES[@mod['stage']]}"
       erb :'study/turn_card', layout: :layout
-    rescue LLM::RateLimitError => e
+    rescue LLM::RateLimitError, UsageLimiter::QuotaExceededError => e
       handle_study_rate_limit(e, html_only: true)
     end
 
@@ -49,7 +49,7 @@ module StudyRoutes
       render_respond_success(mod, res[:evaluation])
     rescue Study::ConflictError => e
       json_or_redirect_error(409, mod, e.message)
-    rescue LLM::RateLimitError => e
+    rescue LLM::RateLimitError, UsageLimiter::QuotaExceededError => e
       handle_study_rate_limit(e)
     end
 
@@ -63,7 +63,7 @@ module StudyRoutes
       redirect redirect_url
     rescue Study::ConflictError => e
       json_or_redirect_error(409, mod, e.message)
-    rescue LLM::RateLimitError => e
+    rescue LLM::RateLimitError, UsageLimiter::QuotaExceededError => e
       handle_study_rate_limit(e)
     end
 

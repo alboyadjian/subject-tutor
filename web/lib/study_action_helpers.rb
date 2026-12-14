@@ -19,7 +19,7 @@ module StudyActionHelpers
     hint_json(res)
   rescue Study::ConflictError => e
     json_or_redirect_error(409, mod, e.message)
-  rescue LLM::RateLimitError => e
+  rescue LLM::RateLimitError, UsageLimiter::QuotaExceededError => e
     handle_study_rate_limit(e)
   end
 
@@ -30,7 +30,7 @@ module StudyActionHelpers
     redirect continue_redirect_url(mod, res[:finished])
   rescue Study::ConflictError => e
     json_or_redirect_error(409, mod, e.message)
-  rescue LLM::RateLimitError => e
+  rescue LLM::RateLimitError, UsageLimiter::QuotaExceededError => e
     handle_study_rate_limit(e, html_only: true)
   end
 
