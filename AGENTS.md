@@ -14,7 +14,8 @@ When adding a file to `docs/agents/`, add a pointer here that front-loads the to
 
 ## Context pointers
 
-- **Web application (`web/`)**: the Ruby 3.4 + Sinatra 4 app, Rack/Lambda entrypoints, `models/`, `services/`, `lib/`, `views/`, `public/`, `spec/`, and `bin/{dev,deploy}` live in [`web/`](web/).
+- **Local environment (`AGENTS.local.md`)**: if [`AGENTS.local.md`](AGENTS.local.md) exists, read it before running shell commands, Ruby/Node tools, LocalStack, or deploys.
+- **Web application (`web/`)**: read [`docs/agents/web-development.md`](docs/agents/web-development.md) when working on Ruby, ERB, JS, RSpec, RuboCop/ESLint, LocalStack (`web/bin/dev`, `web/bin/admin`), or Lambda deploys (`web/bin/deploy`).
 - **Infrastructure (Terraform/Terragrunt)**: read [`infrastructure/README.md`](infrastructure/README.md) before changing anything under `infrastructure/`. Account-specific values go only in unversioned `config.local.yaml` files.
 - **Privacy policy & data handling**: read [`docs/agents/privacy.md`](docs/agents/privacy.md) whenever touching auth, cookies or `localStorage`, DynamoDB/S3 schemas, external API payloads, feedback capture, or data erasure.
 - **Source material derivation**: read [`docs/agents/source-material.md`](docs/agents/source-material.md) when turning textbooks or other class materials (including AnyFlip flipbooks) into study outlines.

@@ -168,6 +168,12 @@ When you want a custom domain under a parent domain you control (for example, de
 - **Settings:** declare a variable in `stacks/variables.tf`. If the value is the same for everyone who clones the repo, add it to a `config.yaml`. If it is account-specific (domain names, URLs, certificate ARNs, hosted zone IDs, bucket names), add it to your `config.local.yaml` and document it in `deployments/config.local.yaml.example`.
 - **Secrets:** don't put them in config files, versioned or local. Store them in SSM Parameter Store or Secrets Manager and reference them by name.
 
+### Stack gotchas
+
+- **DynamoDB keys (`stacks/dynamodb.tf`):** AWS provider `6.75.0` emits a deprecation warning on `hash_key`/`range_key` but rejects `key_schema` blocks on `aws_dynamodb_table`; keep `hash_key`/`range_key`.
+- **Lambda self-invoke IAM (`stacks/iam.tf`):** build the `lambda:InvokeFunction` ARN from `region`, `account_id`, and `local.name_prefix` rather than `aws_lambda_function.app.arn` to avoid a Terraform dependency cycle.
+- **S3 versioning & Lambda deploy lifecycle (`stacks/s3.tf`, `stacks/lambda.tf`):** the materials bucket omits versioning intentionally so right-to-be-forgotten `s3:DeleteObject` leaves no prior versions behind, and `aws_lambda_function.app` keeps `handler` and `environment[0].variables["APP_VERSION"]` in `lifecycle.ignore_changes` so `terragrunt apply` does not revert code deployed by `web/bin/deploy`.
+
 Commit the `.terraform.lock.hcl` files in every environment directory (`deployments/dev/`, `deployments/prod/`). `deployments/root.hcl` pins exact Terraform CLI and provider versions and passes `-lockfile=readonly` to `terraform init`, so `init` fails closed if a provider is missing from the lockfile or a checksum changes. When intentionally adding or bumping a provider in `deployments/root.hcl`, update the multi-platform lockfile across environments with:
 
 ```sh

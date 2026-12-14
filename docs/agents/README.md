@@ -4,7 +4,7 @@ Detailed reference documents for AI agents working on this repository. Files her
 
 ## What belongs here
 
-- Architecture, NotebookLM integration details, and class-customization domain rules.
+- Architecture decisions, web-app conventions, and class-customization domain rules.
 - Subsystem conventions, workflows, and gotchas that only apply to specific tasks.
 
 Keep environment facts discoverable from config files and directory listings out of docs.
